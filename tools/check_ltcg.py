@@ -115,6 +115,7 @@ class Block:
     tables: dict
     padding: int
     operands: dict
+    table_padding: bytes
 
     def differences(self, other):
         return [name for name, a, b in (
@@ -122,6 +123,7 @@ class Block:
             ("已知引用", self.refs, other.refs),
             ("虚表槽位", self.slots, other.slots),
             ("跳转表", self.tables, other.tables),
+            ("跳转表前对齐", self.table_padding, other.table_padding),
         ) if a != b]
 
 
@@ -136,11 +138,14 @@ def read_block(image, start, end, names, slots, objects):
     mask = mr.mask_func(body, start, base, image.relocs, operands=operands)
     refs = mr.known_refs(body, start, image.pe, image.relocs, names, objects, operands=operands)
     tables = mr.jump_tables(image.data, image.pe, body, start, image.relocs)
+    table_padding = b""
     if len(raw) > len(body):
         table_start = (len(body) + 3) & ~3
         if len(tables) != 1 or table_start + 4 * len(next(iter(tables.values()))) != len(raw):
             raise ValueError(f"0x{start:08x} 跳转表长度与指令引用不符")
-    return Block(body, mask, refs, slots.get(start, []), tables, end - start - len(raw), operands)
+        table_padding = raw[len(body):table_start]
+    return Block(body, mask, refs, slots.get(start, []), tables, end - start - len(raw), operands,
+                 table_padding)
 
 
 def blocks(image, mapping, anchor, objects):
@@ -291,7 +296,7 @@ def main():
     parser.add_argument("--full-text", action="store_true",
                         help="追加核对余下全部 MAP 区间、地址引用、异常表及区间间隙")
     parser.add_argument("--rdata", action="store_true",
-                        help="包含 --full-text，再核对整个只读节。需使用 --original-boost-path 构建")
+                        help="包含 --full-text，再核对整个只读节及全部 HIGHLOW。需使用 --original-boost-path 构建")
     args = parser.parse_args()
     try:
         return 0 if compare(detail=args.detail, full_text=args.full_text, rdata=args.rdata) else 1

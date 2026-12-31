@@ -64,6 +64,11 @@ class RuntimeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "偏移"):
             check_code_offsets(self.pairs, (0x100, 0x200), {0x110: 0x140})
 
+    def test_matching_offset_cannot_cross_original_block(self):
+        self.pairs.add(0x128, 0x158)
+        with self.assertRaisesRegex(ValueError, "偏移"):
+            check_code_offsets(self.pairs, (0x100, 0x200), {0x110: 0x140, 0x150: 0x150})
+
     def test_data_after_table_is_compared_without_decoding(self):
         for i, target in enumerate((0x100, 0x100, 0x100)):
             pointer(self.new, 0x104 + i * 4, target)

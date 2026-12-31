@@ -6,7 +6,8 @@ import struct
 import unittest
 
 from check_configtool_rdata import (
-    check_handlers, check_rdata, check_targets, gaps, handlers, throw_tables, xdata,
+    check_all_relocations, check_handlers, check_rdata, check_targets, gaps, handlers,
+    throw_tables, xdata,
 )
 from check_configtool_runtime import AddressPairs
 from test_check_ltcg import image, pointer
@@ -14,6 +15,9 @@ from test_check_ltcg import image, pointer
 
 def sample(first, second):
     img = image()
+    img.data[0x100:0x200] = b"\xcc" * 256
+    for start in (first, second):
+        img.data[start:start + 12] = bytes(12)
     img.pe.update(timestamp=1234, dds={
         "Debug": (0x200, 28), "LoadConfig": (0x240, 64),
         "Import": (0x2d0, 20), "BaseReloc": (0x3c0, 12),
@@ -32,13 +36,17 @@ class ReadonlyTests(unittest.TestCase):
     def setUp(self):
         self.old, self.new = sample(0x120, 0x150), sample(0x180, 0x130)
         self.ranges = {0x180: 0x120, 0x130: 0x150}
-        self.pairs = AddressPairs()
+        self.pairs = self.code_pairs()
+
+    def code_pairs(self):
+        pairs = AddressPairs()
         for x, y in self.ranges.items():
-            self.pairs.add(x, y)
+            pairs.add(x, y)
+        return pairs
 
     def compare(self):
         with redirect_stdout(io.StringIO()):
-            check_rdata(self.old, self.new, self.pairs, self.ranges, [])
+            check_rdata(self.old, self.new, self.code_pairs(), self.ranges, [])
 
     def test_moved_handlers_and_metadata(self):
         self.new.pe["timestamp"] = 4567
@@ -70,6 +78,45 @@ class ReadonlyTests(unittest.TestCase):
         struct.pack_into("<H", self.new.data, 0x3ca, 0x32a8)
         with self.assertRaisesRegex(ValueError, "重定位位置"):
             self.compare()
+
+    def add_fields(self):
+        for img, first, second in ((self.old, 0x120, 0x150), (self.new, 0x180, 0x130)):
+            pointer(img, first + 2, second + 1)
+            pointer(img, 0x308, first)
+            img.pe["dds"]["BaseReloc"] = (0x3c0, 16)
+            struct.pack_into("<II4H", img.data, 0x3c0, 0, 16, 0x3002 + first, 0x323c, 0x32ac, 0x3308)
+
+    def test_all_fields_include_code_and_data(self):
+        self.add_fields()
+        self.compare()
+        counts = check_all_relocations(self.old, self.new, self.pairs, self.ranges, [(0x200, 0x200, 256)])
+        self.assertEqual(counts, {".text": (1, 1, 1), ".rdata": (2, 0, 2), ".data": (1, 0, 1)})
+
+    def test_same_count_wrong_field(self):
+        self.add_fields()
+        for offset, value in ((0x3c8, 0x3183), (0x3ce, 0x330c)):
+            with self.subTest(offset=offset), self.assertRaisesRegex(ValueError, "重定位位置"):
+                old = struct.unpack_from("<H", self.new.data, offset)[0]
+                struct.pack_into("<H", self.new.data, offset, value)
+                self.compare()
+            struct.pack_into("<H", self.new.data, offset, old)
+
+    def test_same_count_wrong_pointer(self):
+        self.add_fields()
+        pointer(self.new, 0x308, 0x130)
+        with self.assertRaisesRegex(ValueError, "对应冲突"):
+            self.compare()
+        pointer(self.new, 0x308, 0x180)
+        pointer(self.new, 0x182, 0x132)
+        with self.assertRaisesRegex(ValueError, "偏移不同"):
+            self.compare()
+
+    def test_overlapping_and_unexplained_fields(self):
+        for value in (0x323e, 0x3204, 0x3290, 0x31a0):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "重叠|未归入"):
+                for img in (self.old, self.new):
+                    struct.pack_into("<H", img.data, 0x3ca, value)
+                self.compare()
 
     def test_no_overlapping_or_partial_coverage(self):
         self.assertEqual(list(gaps([(2, 4), (2, 4), (9, 1)], 1, 12)), [(1, 1), (6, 3), (10, 2)])

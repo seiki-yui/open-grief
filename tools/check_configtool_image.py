@@ -7,7 +7,7 @@ import re
 import struct
 
 from build_configtool import ROOT, load_config, read_original
-from peinfo import highlow_rvas, parse_pe, rva_bytes
+from peinfo import parse_pe, relocation_blocks, rva_bytes
 from rsrc import iter_resources
 
 
@@ -58,18 +58,30 @@ def check_imports(data, pe):
 
 
 def check_relocations(data, pe):
-    entries = highlow_rvas(data, pe)
-    if len(entries) != len(set(entries)):
-        raise ValueError("存在重复的 HIGHLOW 重定位")
-    for rva in entries:
-        rva_bytes(data, pe, rva, 4)
+    """限定本工程的 MSVC 10 输出格式。每页只在条数为奇数时追加一个零字。"""
     start, size = pe["dds"]["BaseReloc"]
     section = next(s for s in pe["sections"] if s["name"] == ".reloc")
-    if start != section["va"] or not size <= section["vsz"] <= section["rsz"]:
+    if start != section["va"] or not 0 < size <= section["vsz"] <= section["rsz"]:
         raise ValueError("基址重定位目录超出 .reloc")
     if any(section_bytes(data, pe, ".reloc")[size:]):
         raise ValueError(".reloc 目录之后存在非零数据")
-    return len(entries)
+    pages = {}
+    previous = -4
+    for page, words in relocation_blocks(data, pe):
+        if page & 0xfff or (pages and page <= next(reversed(pages))):
+            raise ValueError(f".reloc 页地址未对齐或未严格升序，0x{page:x}")
+        if words and words[-1] == 0:
+            words = words[:-1]
+        if not words or any(word >> 12 != 3 for word in words):
+            raise ValueError(f".reloc 页 0x{page:x} 为空或填充错误")
+        pages[page] = len(words)
+        for word in words:
+            rva = page + (word & 0xfff)
+            if rva < previous + 4:
+                raise ValueError(f".reloc HIGHLOW 未升序或重叠，RVA 0x{rva:x}")
+            rva_bytes(data, pe, rva, 4)
+            previous = rva
+    return pages
 
 
 def compare(original, built, original_boost=False):
@@ -126,8 +138,10 @@ def compare(original, built, original_boost=False):
         expected.add(f".?AV{category}_error_category@?A0x{new}@@")
     if expected != set(cur["rtti"]):
         raise ValueError("RTTI 类型名不符")
-    count = check_relocations(built, cur)
-    if count != check_relocations(original, ref):
+    old_pages = check_relocations(original, ref)
+    new_pages = check_relocations(built, cur)
+    count = sum(new_pages.values())
+    if count != sum(old_pages.values()):
         raise ValueError(f"HIGHLOW 重定位数量不符，当前 {count}")
 
     print(f"入口 RVA 0x{cur['entry_rva']:x}，Rich Header {len(cur['rich_entries'])} 项及键值一致，"
@@ -138,6 +152,15 @@ def compare(original, built, original_boost=False):
         print(f"  Boost {category}_error_category 的匿名编号 {old} / {new}")
     print(f"HIGHLOW 各 {count:,} 项，重定位目录长度 "
           f"0x{ref['dds']['BaseReloc'][1]:x} / 0x{cur['dds']['BaseReloc'][1]:x}")
+    changed = sum(old_pages.get(page) != new_pages.get(page) for page in old_pages.keys() | new_pages.keys())
+    padding = [sum(n % 2 for n in pages.values()) for pages in (old_pages, new_pages)]
+    print(f"  页数 {len(old_pages)} / {len(new_pages)}，其中 {changed} 页条数不同，"
+          f"页尾填充 {padding[0]} / {padding[1]} 个 2 B 零字")
+    for pe in (ref, cur):
+        reloc = pe["sections"][-1]
+        print(f"  .reloc 目录 {pe['dds']['BaseReloc'][1]:,} B"
+              f" + 节内留白 {reloc['vsz'] - pe['dds']['BaseReloc'][1]:,} B"
+              f" + 文件对齐 {reloc['rsz'] - reloc['vsz']:,} B = {reloc['rsz']:,} B")
     for name in (".text", ".rdata", ".data", ".rsrc", ".reloc"):
         a, b = section_bytes(original, ref, name), section_bytes(built, cur, name)
         same = sum(x == y for x, y in zip(a, b))

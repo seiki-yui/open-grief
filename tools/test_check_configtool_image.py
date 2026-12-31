@@ -36,6 +36,25 @@ class ImageTablesTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             highlow_rvas(b"1234", sample_pe(4))
 
+    def test_native_relocation_pages(self):
+        def verify(*blocks):
+            buf = b"".join(struct.pack(f"<II{len(words)}H", page, 8 + 2 * len(words), *words)
+                           for page, words in blocks)
+            pe = sample_pe(len(buf))
+            pe["sections"][0]["vsz"] = len(buf)
+            pe["sections"].append(dict(name=".text", va=0x3000, rptr=len(buf), rsz=0x2000, vsz=0x2000))
+            return image.check_relocations(buf + bytes(0x2000), pe)
+
+        a = (0x3000, (0x3001, 0x3050))
+        b = (0x4000, (0x3020, 0))
+        self.assertEqual(verify(a, b), {0x3000: 2, 0x4000: 1})
+        for blocks in ((b, a), (a, a), ((0x3001, (0x3000, 0)),), ((0x3000, ()),),
+                       ((0x3000, (0, 0x3001)),), ((0x3000, (0x3001, 1)),),
+                       ((0x3000, (0x3001, 0x3004)),), ((0x3000, (0x3020, 0x3001)),),
+                       ((0x3000, (0x3fff, 0)), (0x4000, (0x3001, 0)))):
+            with self.subTest(blocks=blocks), self.assertRaisesRegex(ValueError, ".reloc"):
+                verify(*blocks)
+
     def test_names_do_not_hide_other_data_changes(self):
         old = b"prefix\0.?AVgeneric_error_category@?A0x01234567@@\0.?AVsystem_error_category@?A0x01234567@@\0"
         new = old.replace(b"01234567", b"abcdef89")

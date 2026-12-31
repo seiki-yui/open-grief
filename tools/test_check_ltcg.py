@@ -53,6 +53,15 @@ class BlockTests(unittest.TestCase):
         self.assertEqual(a.masked, b.masked)
         self.assertEqual(a.differences(b), ["已知引用"])
 
+    def test_table_padding_is_compared(self):
+        def sample(padding):
+            img = image(b"\xff\x24\x85" + struct.pack("<I", 0x108) + padding)
+            pointer(img, 0x103, 0x108)
+            for slot in range(0x108, 0x118, 4):
+                pointer(img, slot, 0x100)
+            return read_block(img, 0x100, 0x118, {}, {}, [])
+        self.assertEqual(sample(b"\x90").differences(sample(b"\xcc")), ["跳转表前对齐"])
+
     def test_class_and_slot_index(self):
         img = image()
         img.data[0x308:0x310] = b".?AVX@@\0"

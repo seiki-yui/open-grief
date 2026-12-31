@@ -226,10 +226,14 @@ def seed_types(original, built, pairs, rtti):
 def check_code_offsets(pairs, bounds, ranges):
     """跳转表等引用区间内部时必须命中相同的相对位置。"""
     starts = sorted(ranges)
+    original_starts = sorted(ranges.values())
     for x, y in pairs.forward.items():
-        if bounds[0] <= x < bounds[1]:
+        if bounds[0] <= x < bounds[1] or bounds[0] <= y < bounds[1]:
             i = bisect_right(starts, x) - 1
-            if i < 0 or x - starts[i] != y - ranges[starts[i]]:
+            j = bisect_right(original_starts, y) - 1
+            if (i < 0 or j < 0 or max(x, y) >= bounds[1]
+                    or ranges[starts[i]] != original_starts[j]
+                    or x - starts[i] != y - original_starts[j]):
                 raise ValueError(f"0x{x:08x} 的代码引用在原版区间内偏移不同")
 
 

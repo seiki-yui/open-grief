@@ -22,13 +22,12 @@ def rva_bytes(data, pe, rva, size):
     raise ValueError(f"RVA 0x{rva:x} 的 {size} 字节未完整映射到文件")
 
 
-def highlow_rvas(data, pe):
-    """读取 x86 基址重定位目录，返回每个 HIGHLOW 字段的起始 RVA。"""
+def relocation_blocks(data, pe):
+    """按文件顺序读取 x86 重定位页，保留 ABSOLUTE 项供调用方判断填充。"""
     rva, size = pe["dds"]["BaseReloc"]
     if not rva and not size:
-        return []
+        return
     buf = rva_bytes(data, pe, rva, size)
-    entries = []
     offset = 0
     while offset < size:
         if offset + 8 > size:
@@ -36,14 +35,17 @@ def highlow_rvas(data, pe):
         page, length = struct.unpack_from("<II", buf, offset)
         if length < 8 or length % 4 or offset + length > size:
             raise ValueError(f"重定位块长度无效，偏移 0x{offset:x}")
-        for (word,) in struct.iter_unpack("<H", buf[offset + 8:offset + length]):
-            kind = word >> 12
-            if kind == 3:
-                entries.append(page + (word & 0xfff))
-            elif kind:
-                raise ValueError(f"不支持的 x86 重定位类型 {kind}")
+        words = struct.unpack_from(f"<{(length - 8) // 2}H", buf, offset + 8)
+        if any(word >> 12 not in (0, 3) for word in words):
+            raise ValueError(f"重定位页 0x{page:x} 存在不支持的 x86 重定位类型")
+        yield page, words
         offset += length
-    return entries
+
+
+def highlow_rvas(data, pe):
+    """读取 x86 基址重定位目录，返回每个 HIGHLOW 字段的起始 RVA。"""
+    return [page + (word & 0xfff) for page, words in relocation_blocks(data, pe)
+            for word in words if word >> 12 == 3]
 
 
 def parse_pe(data: bytes) -> dict:

@@ -119,6 +119,57 @@ def check_targets(pairs, code_bounds, ranges, records, zero_records=()):
         raise ValueError(f"非代码目标 0x{x:08x} / 0x{y:08x} 缺少对应记录")
 
 
+def check_all_relocations(original, built, pairs, ranges, readonly):
+    """逐项核对字段所在区间、区间内偏移和指针值。两个方向都不允许遗漏或重复。"""
+    old_relocs, new_relocs = addresses(original), addresses(built)
+    for relocs in (old_relocs, new_relocs):
+        if any(a + 4 > b for a, b in zip(relocs, relocs[1:])):
+            raise ValueError("存在重叠的 HIGHLOW 指针")
+
+    # 每块的尾部 CC 可随排列变化。跳转表和表前对齐仍属于代码块。
+    def code_sizes(image, starts):
+        starts = sorted(starts)
+        sizes = {}
+        for start, end in zip(starts, starts[1:] + [image.bounds(".text")[1]]):
+            block = image.read(start, end - start)
+            sizes[start] = len(block.rstrip(b"\xcc") or block)
+        return sizes
+
+    old_sizes = code_sizes(original, ranges.values())
+    new_sizes = code_sizes(built, ranges)
+    code = []
+    for x, y in ranges.items():
+        if new_sizes[x] != old_sizes[y]:
+            raise ValueError(f"代码区间 0x{x:08x} 的长度不同")
+        code.append((x, y, new_sizes[x]))
+    lo, hi = built.bounds(".data")
+    if original.bounds(".data") != (lo, hi):
+        raise ValueError(".data 文件范围不同")
+
+    seen_old, seen_new = set(), set()
+    counts = {}
+    for name, spans in ((".text", code), (".rdata", readonly), (".data", [(lo, lo, hi - lo)])):
+        total = moved = changed = 0
+        for x, y, size in spans:
+            fields = offsets(new_relocs, x, size)
+            if offsets(old_relocs, y, size) != fields:
+                raise ValueError(f"{name} 区间 0x{x:08x} 的重定位位置不同")
+            for i in fields:
+                if x + i in seen_new or y + i in seen_old:
+                    raise ValueError(f"{name} 区间重复覆盖重定位 0x{x + i:08x}")
+                seen_new.add(x + i)
+                seen_old.add(y + i)
+                a, b = built.integer(x + i), original.integer(y + i)
+                pairs.add(a, b)
+                total += 1
+                moved += x != y
+                changed += a != b
+        counts[name] = total, moved, changed
+    if seen_old != set(old_relocs) or seen_new != set(new_relocs):
+        raise ValueError("存在未归入已核验区间的 HIGHLOW 指针")
+    return counts
+
+
 def check_rdata(original, built, pairs, ranges, symbols, zero_records=()):
     plan = layout(original)
     if layout(built) != plan:
@@ -126,30 +177,22 @@ def check_rdata(original, built, pairs, ranges, symbols, zero_records=()):
     lo, dbg, rsds, seh, count, start, end, _, hi = plan
     check_handlers(original, built, pairs, seh, count)
     records, functions, throws = xdata(original, built, pairs, symbols, start, end)
-    old_relocs, new_relocs = addresses(original), addresses(built)
-    for relocs in (old_relocs, new_relocs):
-        fields = offsets(relocs, lo, hi - lo)
-        if any(a + 4 > b for a, b in zip(fields, fields[1:])):
-            raise ValueError("只读节存在重叠的 HIGHLOW 指针")
     # 仅放行已核验的调试时间戳、PDB GUID 和 age。SafeSEH 单独检查。
-    for a, length in ((dbg + 4, 4), (rsds + 4, 20), (seh, count * 4)):
-        if offsets(old_relocs, a, length) or offsets(new_relocs, a, length):
-            raise ValueError("调试元数据或 SafeSEH 内出现 HIGHLOW 指针")
-
+    # 以下未覆盖的范围一旦含有 HIGHLOW，全目录校验将拒绝它。
     fixed = [(lo, dbg + 4), (dbg + 8, rsds + 4), (rsds + 24, seh),
              (seh + 4 * count, start), (end, hi)]
     spans = [(a, a, b - a) for a, b in fixed if b > a]
     spans.extend((x, y, n) for (x, n), (y, _) in sorted(records))
-    total = moved = 0
+    counts = check_all_relocations(original, built, pairs, ranges, spans)
     for x, y, n in spans:
-        fields = offsets(new_relocs, x, n)
-        if offsets(old_relocs, y, n) != fields:
-            raise ValueError(f"只读记录 0x{x:08x} 的重定位位置不同")
-        total += len(fields)
-        moved += sum(built.integer(x + i) != original.integer(y + i) for i in fields)
         link_table(original, built, pairs, y, x, n)
     check_targets(pairs, built.bounds(".text"), ranges, records, zero_records)
+    total, _, moved = counts[".rdata"]
     print(f"SafeSEH {count} 个入口、{functions} 份 FuncInfo、{throws} 份 ThrowInfo 通过，"
           f"异常区间共 {end - start:,} B")
     print(f"只读节 {hi - lo:,} B 结构检查通过，核对 {total:,} 处 HIGHLOW，其中 {moved} 处目标地址变化。"
           "允许异常记录换位及 24 B 调试元数据变化。")
+    print(f"全目录逐项核对 {sum(n for n, _, _ in counts.values()):,} 处 HIGHLOW，"
+          "允许字段随所属区间移动，目标须符合地址对应关系。")
+    for name, (n, moved, changed) in counts.items():
+        print(f"  {name:7} 共 {n:5,} 处，字段位置变化 {moved:5,} 处，目标地址变化 {changed:5,} 处")
