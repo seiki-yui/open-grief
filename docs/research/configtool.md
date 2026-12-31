@@ -27,7 +27,7 @@ $env:PYTHONUTF8 = '1'
 if ($LASTEXITCODE -ne 0) { throw '单元测试失败' }
 & $python tools\build_configtool.py --original-boost-path
 if ($LASTEXITCODE -ne 0) { throw '原生构建失败' }
-& $python tools\match_report.py --check
+& $python tools\match_report.py --check --original-boost-path
 if ($LASTEXITCODE -ne 0) { throw '函数或数据检查不通过' }
 & $python tools\check_ltcg.py --rdata
 if ($LASTEXITCODE -ne 0) { throw '代码段或只读节检查不通过' }
@@ -44,7 +44,7 @@ if ($LASTEXITCODE -ne 0) { throw '实机对照失败' }
 
 ### 其他构建模式
 
-- 默认直接运行 `tools/build_configtool.py`，使用本机 Boost 头文件路径，无需创建联接。路径长度改变只读节中的字符串和后续地址。配套执行 `tools/check_ltcg.py --full-text` 和不带路径选项的 `tools/check_configtool_image.py`。
+- 默认直接运行 `tools/build_configtool.py`，使用本机 Boost 头文件路径，无需创建联接。路径长度改变只读节中的字符串和后续地址。配套执行 `tools/match_report.py --check`、`tools/check_ltcg.py --full-text` 和不带路径选项的 `tools/check_configtool_image.py`。
 - 首次构建从校验过的原件生成 `build/ConfigTool.res` 和 `build/ConfigTool.manifest`。以后可以执行 `tools/build_configtool.py --cached-resources --original-boost-path`，构建过程只使用已校验的本机资源缓存，不读原版 EXE，也不自动执行比对。该模式同样可以去掉路径选项。缓存缺失或摘要不符会报错。可在原件仍可用时去掉 `--cached-resources` 重新提取。
 - 资源和微软运行库缓存经内容验证后，以继承目标目录权限的文件发布。直接从 Windows 私有临时目录移动文件会保留访问限制，可能导致其他构建账户无法复用。
 
@@ -53,7 +53,8 @@ if ($LASTEXITCODE -ne 0) { throw '实机对照失败' }
 - `config/configtool_symbols.csv` 中 `track` 行记录原版地址、长度、显示名和重建 MAP 修饰名。函数的当前匹配状态由报告动态计算。查找匿名命名空间时忽略路径哈希，实际文件比较保留该差异。
 - `EXACT!` 要求函数长度、掩码位置、所有未掩码字节和已识别的引用一致。按指令解码，仅掩盖 HIGHLOW 地址和跨函数 E8/E9 的 rel32 字段。函数内部跳转偏移保留。已知引用包括被跟踪的直接调用和跳转目标、回调地址及导入槽。对于使用 x86 `jmp [index*4 + 表地址]` 且表紧跟函数体、按 4 字节对齐的情形，按 HIGHLOW 重定位读取表项，比较各分支相对函数起点的偏移和顺序。未知目标、其他间接调用及其他形式的跳转表仍需另行核对。
 - `RAW` 表示取出的函数体原始字节相同。重建端取下一 MAP 符号之前的内容，剥离末尾 CC 填充和识别出的跳转表。函数边界仍需人工复核。
-- `--check` 逐名检查 `config/configtool_baseline.txt`，新增匹配不能抵消已经验收的函数退化。CSV 的 data 行记录已知全局对象范围，bytes 行额外核对表内容，format 行解析 32 位 DirectInput 描述符、对象和 GUID。数据项单独检查，不计入函数总数。只在完整验证后更新该清单。
+- `--check` 逐名检查 `config/configtool_baseline.txt`，新增匹配不能抵消已经验收的函数退化。每行首列是函数名，可用一个制表符追加验收标记。`RAW` 表示两种路径下都要逐字节相同，`RAW-ORIGINAL` 仅在原版路径下追加检查。未标记的函数仍需通过掩码及已知引用检查。报告读取两份 EXE 的 `.rdata`，以唯一的 `boost/exception/detail/exception_ptr.hpp` 完整路径区分口径。正式验收额外指定 `--original-boost-path`，若误用本机路径构建会直接报错。原版路径锁定 33 项原始函数体，本机路径锁定其中的 27 项。
+- CSV 的 data 行记录已知全局对象范围，bytes 行额外核对表内容，format 行解析 32 位 DirectInput 描述符、对象和 GUID。数据项单独检查，不计入函数总数。只在完整验证后更新该清单。
 - 构建脚本成功代表原生编译、链接和资源嵌入成功。单独运行 `tools/compare_exe.py orig/gs_1.1/ConfigTool.exe build/ConfigTool.exe` 时，返回 0 才代表全文件一致。
 
 ## 2026-12-31 当前基线

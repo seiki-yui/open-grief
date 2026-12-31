@@ -1,44 +1,44 @@
-CFileReader::~CFileReader
-CFileReader::Open(const char*)
-CFileReader::Read
-CFileReader::GetReadBytes
-CFileReader::GetFileSize
+CFileReader::~CFileReader	RAW-ORIGINAL
+CFileReader::Open(const char*)	RAW
+CFileReader::Read	RAW
+CFileReader::GetReadBytes	RAW
+CFileReader::GetFileSize	RAW
 CFileReader::`scalar dtor'
-CFileWriter::~CFileWriter
-CFileWriter::Open(const char*)
-CFileReader/Writer::Open(string)
-CFileReader/Writer::Close
-CFileWriter::Write
-CFileReader/Writer::Seek
-CFileWriter::`scalar dtor'
-ResetConfigDefaults
-LoadConfigFile
-SaveConfigFile
+CFileWriter::~CFileWriter	RAW-ORIGINAL
+CFileWriter::Open(const char*)	RAW
+CFileReader/Writer::Open(string)	RAW
+CFileReader/Writer::Close	RAW
+CFileWriter::Write	RAW
+CFileReader/Writer::Seek	RAW
+CFileWriter::`scalar dtor'	RAW-ORIGINAL
+ResetConfigDefaults	RAW
+LoadConfigFile	RAW-ORIGINAL
+SaveConfigFile	RAW-ORIGINAL
 CNativeDialog::~CNativeDialog
 CNativeDialog::`scalar dtor'
 GetPressedPadInput
 CInputEdit::CInputEdit
 CInputEdit::~CInputEdit
-CInputEdit::OnMouseClick
-CInputEdit::OnPaint
-CInputEdit::OnEraseBkgnd
+CInputEdit::OnMouseClick	RAW
+CInputEdit::OnPaint	RAW
+CInputEdit::OnEraseBkgnd	RAW
 CInputEdit::`scalar dtor'
 CInputDialog::CInputDialog
 CInputDialog::~CInputDialog
 CInputDialog::OnInitDialog
 CInputDialog::OnMessage
-CInputDialog::`scalar dtor'
+CInputDialog::`scalar dtor'	RAW
 CConfigDialog::CConfigDialog
 CConfigDialog::OnInitDialog
-CConfigDialog::ResetKeyDefaults
-CConfigDialog::OnTabChange
-CConfigDialog::FocusNextEdit
+CConfigDialog::ResetKeyDefaults	RAW
+CConfigDialog::OnTabChange	RAW
+CConfigDialog::FocusNextEdit	RAW
 CConfigDialog::OnTimer
 CConfigDialog::OnHScroll
-CConfigDialog::OnDefault
-CConfigDialog::OnOK
-CConfigDialog::OnCancel
-CConfigDialog::OnClose
+CConfigDialog::OnDefault	RAW
+CConfigDialog::OnOK	RAW-ORIGINAL
+CConfigDialog::OnCancel	RAW
+CConfigDialog::OnClose	RAW
 CConfigDialog::OnDestroy
 CConfigDialog::`scalar dtor'
 WinMain
@@ -65,14 +65,14 @@ CNativeWindow::CNativeWindow
 CNativeWindow::`scalar dtor'
 CNativeWindow::~CNativeWindow
 CNativeWindow::WindowProc
-CNativeWindow::SubclassProc
+CNativeWindow::SubclassProc	RAW
 CNativeWindow::OnMessage
 CNativeWindow::Unsubclass
-windows_file_codecvt::do_in
-windows_file_codecvt::do_out
+windows_file_codecvt::do_in	RAW
+windows_file_codecvt::do_out	RAW
 generic_error_category::message
 system_error_category::message
-wctomb_s
-write_char
-write_string
-_output_s_l
+wctomb_s	RAW
+write_char	RAW
+write_string	RAW
+_output_s_l	RAW

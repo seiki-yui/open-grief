@@ -3,7 +3,40 @@
 import struct
 import unittest
 
-from match_report import address_operands, input_format, jump_tables, known_refs, mask_func, read_initialized
+from match_report import (address_operands, boost_header, check_baseline, input_format, jump_tables,
+                          known_refs, mask_func, read_initialized)
+
+
+class BaselineTests(unittest.TestCase):
+    def test_read_linked_header_only(self):
+        suffix = b"\\boost/exception/detail/exception_ptr.hpp"
+        path = b"C:\\lib" + suffix
+        outside = b"D:\\other" + suffix + b"\0"
+        data = outside + (path + b"\0") * 2 + outside
+        size = 2 * (len(path) + 1)
+        section = {"name": ".rdata", "va": 0x2000, "rptr": len(outside), "vsz": size,
+                   "rsz": size + len(outside)}
+        pe = {"image_base": 0x400000, "sections": [section]}
+        self.assertEqual(boost_header(data, pe), path)
+        section["vsz"] = section["rsz"]
+        with self.assertRaises(ValueError):
+            boost_header(data, pe)
+        section["vsz"] = len(path)
+        with self.assertRaises(ValueError):
+            boost_header(data, pe)
+
+    def test_path_specific_raw_names(self):
+        lines = ["A\tRAW\n", "B\tRAW-ORIGINAL\n", "C\n"]
+        self.assertEqual(check_baseline(lines, set("ABC"), {"A"}, False), ([], []))
+        self.assertEqual(check_baseline(lines, set("ABC"), {"A"}, True), ([], ["B"]))
+        # 新增 RAW 不能抵消已验收函数的退化。
+        self.assertEqual(check_baseline(lines, set("ABC"), set("BC"), True), ([], ["A"]))
+        self.assertEqual(check_baseline(lines, set("AC"), set("AB"), True), (["B"], []))
+
+    def test_bad_baseline(self):
+        for lines in ([], [""], ["A", "A\tRAW"], ["A\t"], ["A\tRAWW"], ["A\tRAW\tRAW"]):
+            with self.subTest(lines=lines), self.assertRaises(ValueError):
+                check_baseline(lines, set(), set(), True)
 
 
 class MaskTests(unittest.TestCase):

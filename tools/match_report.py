@@ -245,8 +245,38 @@ def compare_objects(orig_data, o_pe, built_data, b_pe, symbols):
     return original, built, errors
 
 
-def fmt_masked(seq: list[int | None]) -> str:
+def fmt_masked(seq: list[int | None] | bytes) -> str:
     return " ".join("??" if b is None else f"{b:02x}" for b in seq)
+
+
+def boost_header(data, pe):
+    """从实际参与链接的只读节取路径，避免根据构建命令猜测报告口径。"""
+    section = next((s for s in pe["sections"] if s["name"] == ".rdata"), None)
+    if not section:
+        raise ValueError("缺少 .rdata 节")
+    size = min(section["rsz"], section["vsz"])
+    blob = read_initialized(data, pe, pe["image_base"] + section["va"], size)
+    suffix = b"\\boost/exception/detail/exception_ptr.hpp"
+    paths = {s for s in blob.split(b"\0")[:-1] if s.endswith(suffix)}
+    if len(paths) != 1:
+        raise ValueError(f"只读节中找到 {len(paths)} 种 Boost 异常头文件路径")
+    return paths.pop()
+
+
+def check_baseline(lines, passed, raw, original_path):
+    """按函数名分别检查引用匹配和原始字节，保留两种编译路径的差别。"""
+    required, required_raw = set(), set()
+    for line in lines:
+        name, sep, mode = line.rstrip("\r\n").partition("\t")
+        if (not name or name in required or
+                (sep and mode not in ("RAW", "RAW-ORIGINAL"))):
+            raise ValueError(f"函数基线重复或格式错误，{line!r}")
+        required.add(name)
+        if mode == "RAW" or (mode == "RAW-ORIGINAL" and original_path):
+            required_raw.add(name)
+    if not required:
+        raise ValueError("函数基线为空")
+    return sorted(required - passed), sorted(required_raw - raw)
 
 
 def main() -> int:
@@ -257,15 +287,29 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--diff", help="仅显示含指定关键词的函数和首个差异")
     parser.add_argument("--check", action="store_true", help="已验收函数退化时返回非零")
+    parser.add_argument("--original-boost-path", action="store_true",
+                        help="要求重建程序使用与原版相同的 Boost 头文件路径")
     args = parser.parse_args()
     if args.check and args.diff:
         parser.error("--check 必须检查完整目标集")
     diff_filter = (args.diff or "").lower()
 
-    orig_data = open(ORIG_EXE, "rb").read()
-    built_data = open(BUILT_EXE, "rb").read()
+    with open(ORIG_EXE, "rb") as f:
+        orig_data = f.read()
+    with open(BUILT_EXE, "rb") as f:
+        built_data = f.read()
     o_pe = parse_pe(orig_data)
     b_pe = parse_pe(built_data)
+    try:
+        original_path = boost_header(orig_data, o_pe) == boost_header(built_data, b_pe)
+    except ValueError as error:
+        print(f"Boost 头文件路径无法确定，{error}")
+        if args.check or args.original_boost_path:
+            return 1
+    else:
+        print("Boost 头文件路径与原版" + ("相同" if original_path else "不同"))
+        if args.original_boost_path and not original_path:
+            return 1
     o_rel = parse_reloc_rvas(orig_data, o_pe)
     b_rel = parse_reloc_rvas(built_data, b_pe)
     syms = parse_map(BUILT_MAP)
@@ -285,8 +329,8 @@ def main() -> int:
     if len(orig_names) != len(TARGET_FUNCS) or len({x[2] for x in TARGET_FUNCS}) != len(TARGET_FUNCS):
         raise ValueError("跟踪目标存在重复名称或原版地址")
     built_names = {va: label for label, va in located.items()}
-    passed = set()
-    raw_count = found_cnt = total = 0
+    passed, raw = set(), set()
+    found_cnt = total = 0
     print(f"{'函数名称':36s} {'原版B':>5s} {'重建B':>5s} {'同位率':>7s} {'对齐率':>7s}  {'状态/说明'}")
     print("-" * 92)
     for o_va, o_len, label, _ in TARGET_FUNCS:
@@ -336,7 +380,7 @@ def main() -> int:
                 passed.add(label)
                 tag = "EXACT!"
         if o_raw == b_raw:
-            raw_count += 1
+            raw.add(label)
             tag += " RAW"
         print(f"{label:36s} {len(om):5d} {len(bm):5d} {pos_pct:6.2f}% {align_pct:6.2f}%  {tag}")
 
@@ -349,25 +393,35 @@ def main() -> int:
                 (i for i in range(common) if om[i] != bm[i]),
                 common if len(om) != len(bm) else None,
             )
-            print(f"  首个差异偏移: {f'+0x{first_diff:x} ({first_diff})' if first_diff is not None else '无'}")
+            print(f"  掩码后首个差异偏移: {f'+0x{first_diff:x} ({first_diff})' if first_diff is not None else '无'}")
+            if is_exact and o_raw != b_raw:
+                first_diff = next(i for i, (x, y) in enumerate(zip(o_raw, b_raw)) if x != y)
+                print(f"  首个原始字节差异 +0x{first_diff:x}，"
+                      f"原版 {o_raw[first_diff]:02x}，重建 {b_raw[first_diff]:02x}")
             lo = max(0, (first_diff or 0) - 16)
             hi = min(len(om), (first_diff or 0) + 48)
             hi_b = min(len(bm), (first_diff or 0) + 48)
-            print(f"  ORIG  [0x{lo:x}..]: {fmt_masked(om[lo:hi])}")
-            print(f"  BUILT [0x{lo:x}..]: {fmt_masked(bm[lo:hi_b])}")
+            old_view, new_view = (o_raw, b_raw) if is_exact else (om, bm)
+            print(f"  ORIG  [0x{lo:x}..]: {fmt_masked(old_view[lo:hi])}")
+            print(f"  BUILT [0x{lo:x}..]: {fmt_masked(new_view[lo:hi_b])}")
 
     print("-" * 92)
-    print(f"统计: 目标 {total} 项 | 已定位 {found_cnt} 项 | 掩码及已知引用匹配 {len(passed)} 项 | 原始字节相同 {raw_count} 项")
+    print(f"统计: 目标 {total} 项 | 已定位 {found_cnt} 项 | 掩码及已知引用匹配 {len(passed)} 项 | 原始字节相同 {len(raw)} 项")
     for error in data_errors:
         print(f"数据校验失败，{error}")
     if args.check:
         path = os.path.join(ROOT, "config", "configtool_baseline.txt")
-        with open(path, encoding="utf-8") as f:
-            missing = set(f.read().splitlines()) - passed
-        if missing:
-            print("以下已验收函数退化或缺失", sorted(missing))
+        try:
+            with open(path, encoding="utf-8") as f:
+                missing, lost_raw = check_baseline(f, passed, raw, original_path)
+        except (OSError, ValueError) as error:
+            print(f"函数基线读取失败，{error}")
             return 1
-        if data_errors:
+        if missing:
+            print("以下已验收函数退化或缺失", missing)
+        if lost_raw:
+            print("以下函数的原始字节退化或缺失", lost_raw)
+        if missing or lost_raw or data_errors:
             return 1
     return 0
 
