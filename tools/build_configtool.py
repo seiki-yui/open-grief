@@ -7,14 +7,17 @@
 
 import argparse
 from contextlib import contextmanager, ExitStack
-import glob
+import hashlib
 import os
 from pathlib import Path
+import struct
 import subprocess
-import sys
+import tempfile
 import tomllib
 
+from compare_exe import compare_exe
 import prepare_vc10_crt
+from rsrc import iter_resources, write_res
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_PATH = os.path.join(ROOT, "config", "project.toml")
@@ -28,6 +31,45 @@ SHARED_LIBRARIES = {
 def load_config() -> dict:
     with open(CONFIG_PATH, "rb") as f:
         return tomllib.load(f)
+
+
+def read_original(path, target):
+    data = Path(path).read_bytes()
+    if len(data) != target["expected_size"] or hashlib.sha256(data).hexdigest() != target["expected_sha256"]:
+        raise ValueError(f"{path} 的大小或 SHA-256 与原版 ConfigTool 不符")
+    return data
+
+
+def prepare_resources(folder, target, original=None):
+    """从已核对的原件提取一次。独立构建只接受两份摘要都正确的本机资源。"""
+    folder = Path(folder)
+    res = folder / "ConfigTool.res"
+    manifest = folder / "ConfigTool.manifest"
+
+    def verify(path, key):
+        if hashlib.sha256(path.read_bytes()).hexdigest() != target[key]:
+            raise ValueError(f"本地资源 {path.name} 的 SHA-256 不符，请用已验证的原版重新提取")
+
+    if original is None:
+        if not (res.is_file() and manifest.is_file()):
+            raise FileNotFoundError("缺少 ConfigTool.res 或 ConfigTool.manifest，首次构建需提供原版 ConfigTool.exe")
+        verify(res, "res_sha256")
+        verify(manifest, "manifest_sha256")
+    else:
+        items = list(iter_resources(read_original(original, target)))
+        manifests = [raw for typ, _, _, raw in items if typ == 24]
+        if len(manifests) != 1:
+            raise ValueError("原版应只含一个 RT_MANIFEST")
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            temp_res = Path(tmp) / res.name
+            temp_manifest = Path(tmp) / manifest.name
+            write_res(temp_res, (item for item in items if item[0] != 24))
+            temp_manifest.write_bytes(manifests[0])
+            verify(temp_res, "res_sha256")
+            verify(temp_manifest, "manifest_sha256")
+            temp_res.replace(res)
+            temp_manifest.replace(manifest)
+    return res, manifest
 
 
 def build_env(tc: dict) -> dict:
@@ -84,6 +126,8 @@ def main() -> int:
     parser.add_argument("--sdk-crt", action="store_true", help="仅供对照，改用 SDK 自带的 RTM 初版运行库")
     parser.add_argument("--original-boost-path", action="store_true",
                         help=r"通过临时目录联接使用原版头文件路径 C:\home\lib\boost")
+    parser.add_argument("--cached-resources", action="store_true",
+                        help="仅用已校验的本机资源独立构建，不访问原版 EXE 或进行比对")
     args = parser.parse_args()
     cfg = load_config()
     tc = cfg["toolchain"]
@@ -92,13 +136,13 @@ def main() -> int:
     try:
         with boost_include(tc["boost_dir"], alias) as include:
             print(f"Boost 头文件: {include}")
-            return build(dict(tc, boost_dir=include), tcfg, args.sdk_crt)
-    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            return build(dict(tc, boost_dir=include), tcfg, args.sdk_crt, args.cached_resources)
+    except (OSError, ValueError, struct.error, subprocess.CalledProcessError) as exc:
         print(f"构建失败，{exc}")
         return 1
 
 
-def build(tc, tcfg, sdk_crt=False):
+def build(tc, tcfg, sdk_crt=False, cached_resources=False):
     env = build_env(tc)
     if sdk_crt:
         print("正在使用未更新的 SDK 运行库，结果仅供对照")
@@ -107,26 +151,16 @@ def build(tc, tcfg, sdk_crt=False):
         env["LIB"] = str(crt) + ";" + env["LIB"]
         print(f"运行库: {crt}")
 
-    orig_exe = os.path.join(ROOT, tcfg["original_exe"])
-    res_path = os.path.join(ROOT, "build", "ConfigTool.res")
-    manifest_path = os.path.join(ROOT, "build", "ConfigTool.manifest")
+    orig_exe = None
+    if not cached_resources:
+        orig_exe = next((p for p in (Path(ROOT) / tcfg[key] for key in ("original_exe", "original_exe_10"))
+                         if p.is_file()), None)
     obj_dir = os.path.join(ROOT, "build", "obj_configtool")
     out_exe = os.path.join(ROOT, "build", "ConfigTool.exe")
     os.makedirs(obj_dir, exist_ok=True)
 
-    # 提取不含 RT_MANIFEST 的 .res 与独立的 .manifest（还原 link + mt.exe 原生流程）
-    r = subprocess.run(
-        [sys.executable, os.path.join(ROOT, "tools", "rsrc.py"), "--no-manifest", orig_exe, res_path],
-        text=True,
-    )
-    if r.returncode != 0:
-        return r.returncode
-    r = subprocess.run(
-        [sys.executable, os.path.join(ROOT, "tools", "rsrc.py"), "--extract-manifest", orig_exe, manifest_path],
-        text=True,
-    )
-    if r.returncode != 0:
-        return r.returncode
+    res_path, manifest_path = prepare_resources(Path(ROOT) / "build", tcfg, orig_exe)
+    print(f"资源已核验，来自 {orig_exe or '本机缓存'}")
 
     src_dir = os.path.join(ROOT, tcfg["src_dir"])
     # 配置读写和三个控件类随主对话框编译。四个共享组件由原生链接器按引用选入。
@@ -142,10 +176,7 @@ def build(tc, tcfg, sdk_crt=False):
     link = os.path.join(tc["msvc_bin"], "link.exe")
     mt = os.path.join(tc["winsdk_bin"], "mt.exe")
 
-    # 清理旧 .obj 避免合并/重命名 TU 后残留
-    for old_obj in glob.glob(os.path.join(obj_dir, "*.obj")):
-        os.remove(old_obj)
-
+    # 只向归档器和链接器传递本轮成功编译的对象。
     objs = {}
     for src in sources:
         name = os.path.splitext(os.path.basename(src))[0]
@@ -240,11 +271,11 @@ def build(tc, tcfg, sdk_crt=False):
     if r.returncode != 0:
         return r.returncode
 
+    if orig_exe is None:
+        print("独立构建完成，未执行原版比对。")
+        return 0
     print("\n=== 自动执行逐字节比对 ===")
-    cmp_rc = subprocess.run(
-        [sys.executable, os.path.join(ROOT, "tools", "compare_exe.py"), orig_exe, out_exe],
-        text=True,
-    ).returncode
+    cmp_rc = compare_exe(orig_exe, out_exe)
     # 返回 1 表示尚未逐字节一致，其他错误须中止本次验证。
     print(f"(compare_exe 返回码: {cmp_rc})")
     return 0 if cmp_rc in (0, 1) else cmp_rc

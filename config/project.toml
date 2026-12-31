@@ -48,8 +48,12 @@ name = "ConfigTool"
 pdb_path = 'C:\home\Sunfish\tf026-madoka\ConfigTool.pdb'
 boost_include = 'C:\home\lib\boost'
 original_exe = "orig/gs_1.1/ConfigTool.exe"
+original_exe_10 = "orig/gs_1.0/ConfigTool.exe"
 expected_sha256 = "7d4a6d012e4112ebb072ce9ae6cbe1021c553fd692cd7c6bbc0fbbe30b0c91d6"
 expected_size = 471040
+# rsrc.write_res 生成的 30 个非清单资源及独立的 RT_MANIFEST，仅保存在本机。
+res_sha256 = "d6759aaa101006ae77324c55492607d060184a3cbc3141a5998e7265e8ac662a"
+manifest_sha256 = "49a60be4b95b6d30da355a0c124af82b35000bce8f24f957d1c09ead47544a1e"
 image_base = 0x00400000
 entry_point = 0x0040E6B7
 symbols_csv = "config/configtool_symbols.csv"

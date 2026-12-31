@@ -14,6 +14,8 @@
 """
 
 import hashlib
+from pathlib import Path
+import struct
 import sys
 
 from peinfo import parse_pe
@@ -30,8 +32,8 @@ def hex_dump_slice(data: bytes, offset: int, radius: int = 16) -> str:
 
 
 def compare_exe(orig_path: str, built_path: str) -> int:
-    orig_data = open(orig_path, "rb").read()
-    built_data = open(built_path, "rb").read()
+    orig_data = Path(orig_path).read_bytes()
+    built_data = Path(built_path).read_bytes()
 
     orig_sha = sha256_bytes(orig_data)
     built_sha = sha256_bytes(built_data)
@@ -39,6 +41,9 @@ def compare_exe(orig_path: str, built_path: str) -> int:
 
     print(f"原版: {orig_path} ({len(orig_data)} 字节) SHA256={orig_sha}")
     print(f"重建: {built_path} ({len(built_data)} 字节) SHA256={built_sha}")
+    same = sum(x == y for x, y in zip(orig_data, built_data))
+    total = max(len(orig_data), len(built_data))
+    print(f"全文件同位相同 {same:,}/{total:,} 字节，计入长度差后相差 {total - same:,} 字节")
     if exact:
         print("结论: 100% 逐字节完全一致！")
         return 0
@@ -111,7 +116,11 @@ def main() -> int:
     if len(sys.argv) != 3:
         print("用法: python tools/compare_exe.py <原版EXE> <重建EXE>")
         return 2
-    return compare_exe(sys.argv[1], sys.argv[2])
+    try:
+        return compare_exe(sys.argv[1], sys.argv[2])
+    except (OSError, ValueError, struct.error) as exc:
+        print(f"比对失败，{exc}")
+        return 2
 
 
 if __name__ == "__main__":
