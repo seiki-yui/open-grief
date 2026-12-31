@@ -125,19 +125,17 @@ void ResetConfigDefaults()
 bool LoadConfigFile()
 {
     ResetConfigDefaults();
-    if (GetFileAttributesA("config.dat") == INVALID_FILE_ATTRIBUTES)
+    if (GetFileAttributesA("config.dat") != INVALID_FILE_ATTRIBUTES)
     {
-        return false;
-    }
-    CFileReader reader;
-    if (!reader.Open("config.dat"))
-    {
-        return false;
-    }
-    DWORD size = 0;
-    if (reader.ReadData(&size, sizeof(size)) && reader.ReadData(&g_Config, size))
-    {
-        return true;
+        CFileReader reader;
+        if (reader.Open("config.dat"))
+        {
+            DWORD size = 0;
+            if (reader.ReadData(&size, sizeof(size)) && reader.ReadData(&g_Config, size))
+            {
+                return true;
+            }
+        }
     }
     return false;
 }
@@ -145,14 +143,13 @@ bool LoadConfigFile()
 bool SaveConfigFile()
 {
     CFileWriter writer;
-    if (!writer.Open("config.dat"))
+    if (writer.Open("config.dat"))
     {
-        return false;
-    }
-    DWORD size = sizeof(g_Config);
-    if (writer.WriteData(&size, sizeof(size)) && writer.WriteData(&g_Config, size))
-    {
-        return true;
+        DWORD size = sizeof(g_Config);
+        if (writer.WriteData(&size, sizeof(size)) && writer.WriteData(&g_Config, size))
+        {
+            return true;
+        }
     }
     return false;
 }

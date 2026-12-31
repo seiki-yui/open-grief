@@ -235,26 +235,24 @@ unsigned char CheckPadInput(const DIJOYSTATE* st, int code)
     {
         return st->rgbButtons[code - 0x300];
     }
-    if (code >= 0 && code < 0x20)
+    if (code < 0x20)
     {
         return st->rgbButtons[code];
     }
-    const float kNegThreshold = -500.0f;
-    const float kPosThreshold = 500.0f;
     switch (code)
     {
-    case 0x200: return static_cast<float>(st->lX) > kPosThreshold;
-    case 0x201: return static_cast<float>(st->lY) > kPosThreshold;
-    case 0x202: return static_cast<float>(st->lZ) > kPosThreshold;
-    case 0x203: return static_cast<float>(st->lX) < kNegThreshold;
-    case 0x204: return static_cast<float>(st->lY) < kNegThreshold;
-    case 0x205: return static_cast<float>(st->lZ) < kNegThreshold;
-    case 0x206: return static_cast<float>(st->lRx) > kPosThreshold;
-    case 0x207: return static_cast<float>(st->lRy) > kPosThreshold;
-    case 0x208: return static_cast<float>(st->lRz) > kPosThreshold;
-    case 0x209: return static_cast<float>(st->lRx) < kNegThreshold;
-    case 0x20A: return static_cast<float>(st->lRy) < kNegThreshold;
-    case 0x20B: return static_cast<float>(st->lRz) < kNegThreshold;
+    case 0x200: return static_cast<float>(st->lX) > 500.0f;
+    case 0x201: return static_cast<float>(st->lY) > 500.0f;
+    case 0x202: return static_cast<float>(st->lZ) > 500.0f;
+    case 0x203: return static_cast<float>(st->lX) < -500.0f;
+    case 0x204: return static_cast<float>(st->lY) < -500.0f;
+    case 0x205: return static_cast<float>(st->lZ) < -500.0f;
+    case 0x206: return static_cast<float>(st->lRx) > 500.0f;
+    case 0x207: return static_cast<float>(st->lRy) > 500.0f;
+    case 0x208: return static_cast<float>(st->lRz) > 500.0f;
+    case 0x209: return static_cast<float>(st->lRx) < -500.0f;
+    case 0x20A: return static_cast<float>(st->lRy) < -500.0f;
+    case 0x20B: return static_cast<float>(st->lRz) < -500.0f;
     case 0x20C:
         if (LOWORD(st->rgdwPOV[0]) == 0xFFFF) return 0;
         return st->rgdwPOV[0] < 9000 || st->rgdwPOV[0] > 27000;

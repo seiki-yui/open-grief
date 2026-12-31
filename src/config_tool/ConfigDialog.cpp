@@ -135,19 +135,19 @@ bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
         for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
             int val = -1;
-            if (!reader.Read(&val, sizeof(val)))
+            if (!reader.ReadData(&val, sizeof(val)))
             {
                 break;
             }
             m_keyDialog.GetEdit(i).SetValue(val);
         }
-        reader.Read(&padSel[0], sizeof(int));
-        reader.Read(&padSel[1], sizeof(int));
-        reader.Read(&padSel[2], sizeof(int));
+        reader.ReadData(&padSel[0], sizeof(int));
+        reader.ReadData(&padSel[1], sizeof(int));
+        reader.ReadData(&padSel[2], sizeof(int));
         for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
             int val = -1;
-            if (!reader.Read(&val, sizeof(val)))
+            if (!reader.ReadData(&val, sizeof(val)))
             {
                 break;
             }
@@ -292,8 +292,13 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
 bool CConfigDialog::OnHScroll(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
     int pos = static_cast<int>(SendDlgItemMessageA(m_hWnd, 1001, TBM_GETPOS, 0, 0));
-    std::string text = boost::lexical_cast<std::string>(pos);
-    SetDlgItemTextA(m_hWnd, 1014, text.c_str());
+    try
+    {
+        SetDlgItemTextA(m_hWnd, 1014, boost::lexical_cast<std::string>(pos).c_str());
+    }
+    catch (...)
+    {
+    }
     return true;
 }
 
@@ -327,21 +332,21 @@ bool CConfigDialog::OnOK(WPARAM /*wParam*/, LPARAM /*lParam*/)
         for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
             int val = m_keyDialog.GetEdit(i).GetValue();
-            if (!writer.Write(&val, sizeof(val)))
+            if (!writer.WriteData(&val, sizeof(val)))
             {
                 break;
             }
         }
-        for (int p = 0; p < 3; ++p)
-        {
-            LRESULT sel = SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[p]), CB_GETCURSEL, 0, 0);
-            int idx = static_cast<int>(sel);
-            writer.Write(&idx, sizeof(idx));
-        }
+        int pad0 = static_cast<int>(SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[0]), CB_GETCURSEL, 0, 0));
+        writer.WriteData(&pad0, sizeof(pad0));
+        int pad1 = static_cast<int>(SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[1]), CB_GETCURSEL, 0, 0));
+        writer.WriteData(&pad1, sizeof(pad1));
+        int pad2 = static_cast<int>(SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[2]), CB_GETCURSEL, 0, 0));
+        writer.WriteData(&pad2, sizeof(pad2));
         for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
             int val = m_padDialog.GetEdit(i).GetValue();
-            if (!writer.Write(&val, sizeof(val)))
+            if (!writer.WriteData(&val, sizeof(val)))
             {
                 break;
             }

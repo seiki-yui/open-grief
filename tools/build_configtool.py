@@ -95,6 +95,7 @@ def main() -> int:
             "/MT",
             "/O2",
             "/arch:SSE2",
+            "/fp:fast",
             "/Oi",
             "/Oy-",
             "/GL",
