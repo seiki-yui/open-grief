@@ -241,7 +241,7 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 ### 8.1 接手与 Git
 
 - 当前开发分支 `m1/configtool`。先运行 `git status --short --branch` 和 `git log -5 --oneline`，保留本地未提交修改。2026-12-31 已将交接点 `f9a2c56` 推送至 GitHub 并核实。后续本地提交和远端差距以 Git 实际输出为准。
-- 最近源码基线 `a36bb50`。用项目 Python 依次执行 `tools/test_match_report.py`、`tools/build_configtool.py`、`tools/match_report.py --check`。预期 62 项中定位 61 项，掩码和已知引用匹配 50 项，原始字节相同 5 项。全文件仍有差异。
+- 最近源码基线 `a0e1203`。用项目 Python 依次执行 `tools/test_match_report.py`、`tools/build_configtool.py`、`tools/match_report.py --check`。预期 62 项中定位 61 项，掩码、已知引用及已识别跳转表匹配 53 项，原始字节相同 5 项。全文件仍有差异。
 - 只提交明确列出的工程文件，提交说明使用中文。不要提交本地归档、原版文件、构建产物、下载包或参考工程。远端推送和主干合并按用户授权执行。
 - 重要历史节点包括 `79f96aa` 的 TU2 合并、`2552842` 的 Boost beta 1 和五编译单元、`73e8c7f` 的有符号映射键、`70b57e4` 的指令级掩码、`e41e330` 的调试目录及 `44a5fc6` 的窗口和输入逻辑。
 
@@ -250,7 +250,7 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 | --- | --- |
 | `build_boost.py` | 以 `/MT /O2 /EHs /GR /GS` 原生编译 Boost（system + filesystem v3）为 `libboost_*-vc100-mt-s-1_47.lib`，输出到 `boost_1_47_0_beta1\stage\lib`，中间 `.obj` 在 `build/boost_1_47_0_beta1/` |
 | `build_configtool.py` | 提取 `.res`/`.manifest`（`rsrc.py`）→ 编译 5 个 `.cpp`（`/MT /O2 /arch:SSE2 /fp:fast /Oi /Oy- /GL /Zi /Gy /GR /EHsc /GS /W3`）→ `link /LTCG /DEBUG /INCREMENTAL:NO /MANIFEST:NO /SUBSYSTEM:WINDOWS /OPT:REF /OPT:ICF /DYNAMICBASE /NXCOMPAT /TSAWARE /MAP` → `mt.exe` 嵌入清单 → 自动调用 `compare_exe.py`。输出 `build/ConfigTool.exe`、`build/ConfigTool.map` 与 `build/ConfigTool.pdb` |
-| `match_report.py` | 从 `config/configtool_symbols.csv` 读取 track 行，使用 Capstone 5 解码并核对已知目标。`--diff 关键词` 定位差异，`--check` 逐项核验 `config/configtool_baseline.txt`。 |
+| `match_report.py` | 从 `config/configtool_symbols.csv` 读取 track 行，使用 Capstone 5 解码并核对已知目标及紧邻函数的 x86 跳转表。`--diff 关键词` 定位差异，`--check` 逐项核验 `config/configtool_baseline.txt`。 |
 | `compare_exe.py` / `peinfo.py` / `rsrc.py` | 整 EXE 对比（PE 头/Rich Header/节区/导入表）、PE 解析、资源抽取 |
 | `analyze_ghidra.py` + `tools/ghidra/` | Ghidra 无头反编译；`build/decomp/config_tool/<8位小写地址>.c` 已含指定导出区间内 399 份伪代码（`build/` 被忽略，丢失可重跑） |
 
@@ -270,16 +270,16 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 
 ### 8.5 当前成绩
 
-- 原生重建 469,504 B，原版 471,040 B。入口 RVA 0xe647，原版 0xe6b7。代码段虚拟大小多 112 B，原始位置匹配率 3.08%。布局偏移仍会影响大量函数，勿据此推算完成率。
+- 原生重建 469,504 B，原版 471,040 B。入口 RVA 0xe627，原版 0xe6b7。代码段虚拟大小多 80 B，原始位置匹配率 3.56%。布局偏移仍会影响大量函数，勿据此推算完成率。
 - 导入函数名集合 127/127 相同，顺序仍有差异。资源 31/31 内容一致。调试目录、RSDS 和 PDB 已由原生工具生成，路径与标识仍不同。
 - Rich Header 五项计数差异，按 ProdID 列原版与重建值。131 为 3/2，170 为 154/142，171 为 66/64，147 为 15/11，1 为 157/132。
-- 62 项中还有 12 项未过。逐项结果以 `tools/match_report.py` 为准。旧表的 OnTimer 长度 624 应为 627，主对话框 OnInitDialog 长度 1586 应为 1594。详见 [研究记录](docs/research/configtool.md)。
+- 62 项中还有 9 项未过。逐项结果以 `tools/match_report.py` 为准。旧表的 OnTimer 长度 624 应为 627，主对话框 OnInitDialog 长度 1586 应为 1594。详见 [研究记录](docs/research/configtool.md)。
 
 ### 8.6 早期失败实验（只适用于当时的源码和参数组合）
 1. `FileIO.cpp` 中调用 `boost::filesystem::exists` 等：误拉 `operations.obj`（含 `CreateHardLinkW`）；`LoadConfigFile` 里放 `static ... = path::codecvt()` 会污染 70B。当前采用 TU5 的 `InitModulePath()`，原始文件归属仍待复核。
-2. `CheckPadInput` 的 `case 0x20C..0x20F` 改成共用尾 `return 0;` 或用「`!= 0xFFFF && ...`」复合条件：对齐率变差（`83.38%` 反而降到 `82.27%`），旧实验数据仅供对照。
+2. `CheckPadInput` 的 `case 0x20C..0x20F` 改成共用尾 `return 0;` 或用「`!= 0xFFFF && ...`」复合条件：对齐率变差（`83.38%` 反而降到 `82.27%`），旧实验数据仅供对照。现已通过各分支独立返回及分层判断 POV 方向解决。
 3. `GetPressedPadInput` 改为正向 `if (padIndex>=0 && ...)` 单出口，或搬到 `ConfigDialog.cpp`：被内联进 `OnTimer` 并使其 `.text` 增大，已回退。
-4. `CNativeWindow::WindowProc` 开头 `&&` 链、`switch`、嵌套 `if` 三种写法均为 363 B（原版 372 B），尚无解。
+4. `CNativeWindow::WindowProc` 开头 `&&` 链、`switch`、嵌套 `if` 三种写法均为 363 B（原版 372 B）。现已合并三种失焦条件及默认处理出口，372 B 通过检查。
 5. `ReleaseDirectInput` 把 `g_padStates` 元素包成带析构 / 带 `operator=` 的 `JoyStateWrapper`：均未产生原版 `rep movsd`，已回退。
 6. `EnumJoyCallback` 中 `DWORD numButtons = caps.dwButtons;` 局部变量：变差。
 7. 旧版按字节扫描 E8/E9 会误掩码，已改用指令解码并增加回归测试。
@@ -287,7 +287,7 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 
 ### 8.7 剩余工作
 
-1. 重点复核 CInputDialog 析构的参数传递及两处标量删除析构，继续分析 map 插入、窗口消息分发和 DirectInput 的内联关系。OnTimer 已通过，须保留当前成果。
+1. 重点复核 CInputDialog 析构的参数传递及两处标量删除析构，继续分析 map 插入及 DirectInput 的内联关系。OnTimer、WindowProc、CNativeWindow::OnMessage、CheckPadInput 均已通过，保留全部 53 项匹配。
 2. 继续核对 .text、.rdata、.data、.reloc 的自然布局及库对象顺序。按 [逐字节一致计划](docs/逐字节一致计划.md) 保留原生构建产物，只允许在副本上对齐非确定性元数据和相关校验信息。
 3. 完成全文件逐字节验证后，再按项目工作流合入 master、打标签 `v0.1-configtool` 并进入 Milestone 2。
 
