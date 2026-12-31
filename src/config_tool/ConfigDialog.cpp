@@ -1,6 +1,4 @@
-﻿#include "ConfigDialog.h"
-#include "FileIO.h"
-#include "DirectInput.h"
+﻿#include <windows.h>
 #include <commctrl.h>
 #include <objbase.h>
 #include <imm.h>
@@ -9,15 +7,14 @@
 #include <boost/filesystem.hpp>
 #include <boost/exception_ptr.hpp>
 
+#include "DirectInput.h"
+#include "FileIO.h"
+#include "ConfigDialog.h"
+
 struct KeyNameEntry
 {
     int code;
     char name[32];
-};
-
-// 27 个按键编辑框控件 ID 顺序（P1-P3 各 9 键）
-const int g_EditCtrlIds[27] = {
-    1038, 1050, 1051, 1052, 1053, 1054, 1055, 1056, 1057, 1058, 1060, 1062, 1064, 1066, 1068, 1070, 1072, 1074, 1059, 1061, 1063, 1065, 1067, 1069, 1071, 1073, 1075
 };
 
 // 键盘 DIK 键码显示名表（精确提取自原版 0x00445B18，含 111 项，保留原版拼写 "Delele"）
@@ -188,6 +185,14 @@ static KeyNameEntry g_PadNameTable[50] = {
     { 0x109, "sY\x8e\xb2" },
     { 0x10A, "sZ\x8e\xb2" },
 };
+
+// 27 个按键编辑框控件 ID 顺序（P1-P3 各 9 键）
+int g_EditCtrlIds[27] = {
+    1038, 1050, 1051, 1052, 1053, 1054, 1055, 1056, 1057, 1058, 1060, 1062, 1064, 1066, 1068, 1070, 1072, 1074, 1059, 1061, 1063, 1065, 1067, 1069, 1071, 1073, 1075
+};
+
+// 全局基础目录字符串（对应原版 TU 1 0x0044722C / XCU 0x00437370）
+std::string g_baseDirectory("");
 
 static int GetPadButtonState(const DIJOYSTATE* state, int code)
 {

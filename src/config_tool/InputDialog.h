@@ -4,7 +4,7 @@
 #include <map>
 
 // 27 个按键编辑框控件 ID（对应原版 0x004471C0）
-extern const int g_EditCtrlIds[27];
+extern int g_EditCtrlIds[27];
 
 // 按键配置子对话框（ID 103 键盘页 / ID 104 手柄页，对应原版 CInputDialog）
 class CInputDialog : public CNativeDialog

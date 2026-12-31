@@ -62,10 +62,10 @@ def main() -> int:
         return r.returncode
 
     src_dir = os.path.join(ROOT, tcfg["src_dir"])
-    # 按原版 .text 顺序显式排列 5 个 LTCG 编译单元
+    # 当前五个编译单元的顺序依据全局初始化表和 DirectInput 数据布局推断。
     ordered_names = [
-        "FileIO.cpp",
         "ConfigDialog.cpp",
+        "FileIO.cpp",
         "DirectInput.cpp",
         "NativeWindow.cpp",
         "FilePath.cpp",
@@ -136,8 +136,7 @@ def main() -> int:
         f"/OUT:{out_exe}",
         *objs,
         res_path,
-        "dinput8.lib",
-        "dxguid.lib",
+        # DirectInput.h 通过 MSVC 的默认库指令引入 dinput8.lib 和 dxguid.lib。
         "kernel32.lib",
         "user32.lib",
         "gdi32.lib",

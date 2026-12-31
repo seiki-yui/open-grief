@@ -5,6 +5,9 @@
 #include <string>
 #include <vector>
 
+#pragma comment(lib, "dinput8.lib")
+#pragma comment(lib, "dxguid.lib")
+
 // 原版 0x00449CA0 起的输入对象。静态存储期保证设备指针和按键状态初始为零。
 class CDirectInput
 {
@@ -13,6 +16,7 @@ public:
 
     bool InitDirectInput(HWND window, HINSTANCE hInst);
     bool InitKeyboard();
+    bool InitMouse();
     void EnumGamepads();
     void ReleaseDirectInput();
 

@@ -7,15 +7,59 @@ class CFileReader
 {
 public:
     CFileReader() : m_hFile(NULL) {}
-    virtual ~CFileReader();
+    virtual ~CFileReader()
+    {
+        if (m_hFile != NULL)
+        {
+            CloseHandle(m_hFile);
+        }
+    }
 
-    virtual bool Open(const char* path);
-    virtual bool Open(const std::string& path);
-    virtual void Close();
-    virtual bool Read(void* buffer, DWORD size);
-    virtual DWORD GetReadBytes() const;
-    virtual void Seek(LONG distance, DWORD method);
-    virtual DWORD GetFileSize() const;
+    virtual bool Open(const char* path)
+    {
+        m_hFile = CreateFileA(path, FILE_READ_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                              NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (m_hFile == INVALID_HANDLE_VALUE)
+        {
+            m_hFile = NULL;
+            return false;
+        }
+        return true;
+    }
+
+    virtual bool Open(const std::string& path)
+    {
+        return Open(path.c_str());
+    }
+
+    virtual void Close()
+    {
+        if (m_hFile != NULL)
+        {
+            CloseHandle(m_hFile);
+            m_hFile = NULL;
+        }
+    }
+
+    virtual bool Read(void* buffer, DWORD size)
+    {
+        return ReadFile(m_hFile, buffer, size, &m_dwReadBytes, NULL) != FALSE;
+    }
+
+    virtual DWORD GetReadBytes() const
+    {
+        return m_dwReadBytes;
+    }
+
+    virtual void Seek(LONG distance, DWORD method)
+    {
+        SetFilePointer(m_hFile, distance, NULL, method);
+    }
+
+    virtual DWORD GetFileSize() const
+    {
+        return ::GetFileSize(m_hFile, NULL);
+    }
 
     template <class T>
     bool ReadData(T* out, DWORD size = sizeof(T)) { return this->Read(out, size); }
@@ -30,14 +74,54 @@ class CFileWriter
 {
 public:
     CFileWriter() : m_hFile(NULL) {}
-    virtual ~CFileWriter();
+    virtual ~CFileWriter()
+    {
+        if (m_hFile != NULL)
+        {
+            CloseHandle(m_hFile);
+        }
+    }
 
-    virtual bool Open(const char* path);
-    virtual bool Open(const std::string& path);
-    virtual void Close();
-    virtual bool Write(const void* buffer, DWORD size);
-    virtual DWORD GetWrittenBytes() const;
-    virtual void Seek(LONG distance, DWORD method);
+    virtual bool Open(const char* path)
+    {
+        m_hFile = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL, NULL);
+        if (m_hFile == INVALID_HANDLE_VALUE)
+        {
+            m_hFile = NULL;
+            return false;
+        }
+        return true;
+    }
+
+    virtual bool Open(const std::string& path)
+    {
+        return Open(path.c_str());
+    }
+
+    virtual void Close()
+    {
+        if (m_hFile != NULL)
+        {
+            CloseHandle(m_hFile);
+            m_hFile = NULL;
+        }
+    }
+
+    virtual bool Write(const void* buffer, DWORD size)
+    {
+        return WriteFile(m_hFile, buffer, size, &m_dwWrittenBytes, NULL) != FALSE;
+    }
+
+    virtual DWORD GetWrittenBytes() const
+    {
+        return m_dwWrittenBytes;
+    }
+
+    virtual void Seek(LONG distance, DWORD method)
+    {
+        SetFilePointer(m_hFile, distance, NULL, method);
+    }
 
     template <class T>
     bool WriteData(const T* in, DWORD size = sizeof(T)) { return this->Write(in, size); }

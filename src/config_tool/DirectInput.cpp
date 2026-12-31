@@ -106,6 +106,31 @@ bool CDirectInput::InitKeyboard()
     return true;
 }
 
+// 依据原版保留的 c_dfDIMouse2 及释放路径推测。配置工具启动时不调用，协作模式待核实。
+bool CDirectInput::InitMouse()
+{
+    if (m_pMouse == NULL)
+    {
+        HRESULT hr = m_pDI->CreateDevice(GUID_SysMouse, &m_pMouse, NULL);
+        if (FAILED(hr))
+        {
+            return false;
+        }
+        hr = m_pMouse->SetDataFormat(&c_dfDIMouse2);
+        if (FAILED(hr))
+        {
+            return false;
+        }
+        hr = m_pMouse->SetCooperativeLevel(m_hWnd, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
+        if (FAILED(hr))
+        {
+            return false;
+        }
+        m_pMouse->Acquire();
+    }
+    return true;
+}
+
 void CDirectInput::EnumGamepads()
 {
     if (m_pDI == NULL)
