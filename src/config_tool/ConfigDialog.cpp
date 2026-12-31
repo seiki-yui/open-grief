@@ -12,12 +12,8 @@ static const int g_PadComboIds[3] = { 1007, 1008, 1009 };
 static CConfigDialog g_ConfigDialog;
 
 CConfigDialog::CConfigDialog()
-    : m_hTab(NULL)
-    , m_waitRelease(false)
 {
-    m_hPadCombo[0] = NULL;
-    m_hPadCombo[1] = NULL;
-    m_hPadCombo[2] = NULL;
+    m_waitRelease = false;
 
     RegisterMessage(WM_INITDIALOG, &CConfigDialog::OnInitDialog, this);
     RegisterMessage(WM_CLOSE, &CConfigDialog::OnClose, this);

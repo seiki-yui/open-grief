@@ -34,27 +34,28 @@ namespace
         {
             return DIENUM_STOP;
         }
-        g_padDevices.push_back(NULL);
+        LPDIRECTINPUTDEVICE8A dev = NULL;
+        g_padDevices.push_back(dev);
         HRESULT hr = g_pDI->CreateDevice(pdidInstance->guidInstance, &g_padDevices.back(), NULL);
         if (FAILED(hr))
         {
             g_padDevices.pop_back();
             return DIENUM_CONTINUE;
         }
-        LPDIRECTINPUTDEVICE8A pDev = g_padDevices.back();
-        pDev->SetDataFormat(&c_dfDIJoystick);
-        pDev->SetCooperativeLevel(g_hWnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND);
+        g_padDevices.back()->SetDataFormat(&c_dfDIJoystick);
+        g_padDevices.back()->SetCooperativeLevel(g_hWnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND);
 
         DIDEVCAPS caps;
         caps.dwSize = sizeof(DIDEVCAPS);
-        pDev->GetCapabilities(&caps);
+        g_padDevices.back()->GetCapabilities(&caps);
         g_padButtons.push_back(caps.dwButtons);
-        pDev->EnumObjects(EnumAxesCallback, NULL, DIDFT_AXIS);
+        g_padDevices.back()->EnumObjects(EnumAxesCallback, NULL, DIDFT_AXIS);
 
         DIDEVICEINSTANCEA info;
         info.dwSize = sizeof(DIDEVICEINSTANCEA);
-        pDev->GetDeviceInfo(&info);
-        g_padNames.push_back(std::string(info.tszInstanceName));
+        g_padDevices.back()->GetDeviceInfo(&info);
+        std::string name(info.tszInstanceName);
+        g_padNames.push_back(name);
         return DIENUM_CONTINUE;
     }
 }
