@@ -9,6 +9,7 @@ public:
     virtual ~CInputEdit();
 
     int GetValue() const { return m_value; }
+    int& GetValueRef() { return m_value; }
     void SetValue(int value) { m_value = value; }
     int GetDeviceType() const { return m_devType; }
     void SetDeviceType(int devType) { m_devType = devType; }

@@ -131,10 +131,15 @@ bool LoadConfigFile()
         if (reader.Open("config.dat"))
         {
             DWORD size = 0;
-            if (reader.ReadData(&size, sizeof(size)) && reader.ReadData(&g_Config, size))
+            if (!reader.ReadData(&size, sizeof(size)))
             {
-                return true;
+                return false;
             }
+            if (!reader.ReadData(&g_Config, size))
+            {
+                return false;
+            }
+            return true;
         }
     }
     return false;
@@ -146,10 +151,15 @@ bool SaveConfigFile()
     if (writer.Open("config.dat"))
     {
         DWORD size = sizeof(g_Config);
-        if (writer.WriteData(&size, sizeof(size)) && writer.WriteData(&g_Config, size))
+        if (!writer.WriteData(&size, sizeof(size)))
         {
-            return true;
+            return false;
         }
+        if (!writer.WriteData(&g_Config, size))
+        {
+            return false;
+        }
+        return true;
     }
     return false;
 }

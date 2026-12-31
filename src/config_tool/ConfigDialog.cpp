@@ -88,7 +88,6 @@ bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
     m_hTab = GetDlgItem(m_hWnd, 1076);
 
     TCITEMA item;
-    memset(&item, 0, sizeof(item));
     item.mask = TCIF_TEXT;
     // Shift-JIS: "キーボード" / "ゲームパッド"
     item.pszText = const_cast<LPSTR>("\x83\x4c\x81\x5b\x83\x7b\x81\x5b\x83\x68");
@@ -100,15 +99,18 @@ bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
     GetClientRect(m_hTab, &rc);
     SendMessageA(m_hTab, TCM_ADJUSTRECT, FALSE, reinterpret_cast<LPARAM>(&rc));
 
-    HINSTANCE hInst = reinterpret_cast<HINSTANCE>(GetWindowLongA(m_hWnd, GWL_HINSTANCE));
-    HWND hKey = m_keyDialog.CreateModeless(hInst, MAKEINTRESOURCEA(103), m_hTab);
+    HWND hKey = m_keyDialog.CreateModeless(
+        reinterpret_cast<HINSTANCE>(GetWindowLongA(m_hWnd, GWL_HINSTANCE)),
+        MAKEINTRESOURCEA(103), m_hTab);
     if (IsWindow(hKey))
     {
         ShowWindow(hKey, SW_SHOW);
     }
     MoveWindow(hKey, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, TRUE);
 
-    HWND hPad = m_padDialog.CreateModeless(hInst, MAKEINTRESOURCEA(104), m_hTab);
+    HWND hPad = m_padDialog.CreateModeless(
+        reinterpret_cast<HINSTANCE>(GetWindowLongA(m_hWnd, GWL_HINSTANCE)),
+        MAKEINTRESOURCEA(104), m_hTab);
     if (IsWindow(hPad))
     {
         ShowWindow(hPad, SW_HIDE);
@@ -134,35 +136,33 @@ bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
     {
         for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
-            int val = -1;
-            if (!reader.ReadData(&val, sizeof(val)))
+            if (!reader.ReadData(&m_keyDialog.GetEdit(i).GetValueRef(), sizeof(int)))
             {
                 break;
             }
-            m_keyDialog.GetEdit(i).SetValue(val);
         }
         reader.ReadData(&padSel[0], sizeof(int));
         reader.ReadData(&padSel[1], sizeof(int));
         reader.ReadData(&padSel[2], sizeof(int));
         for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
-            int val = -1;
-            if (!reader.ReadData(&val, sizeof(val)))
+            if (!reader.ReadData(&m_padDialog.GetEdit(i).GetValueRef(), sizeof(int)))
             {
                 break;
             }
-            m_padDialog.GetEdit(i).SetValue(val);
         }
         reader.Close();
     }
 
-    InitDirectInput(m_hWnd, hInst);
+    InitDirectInput(m_hWnd, reinterpret_cast<HINSTANCE>(GetWindowLongA(m_hWnd, GWL_HINSTANCE)));
     InitKeyboard();
     EnumGamepads();
 
+    m_hPadCombo[0] = GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[0]);
+    m_hPadCombo[1] = GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[1]);
+    m_hPadCombo[2] = GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[2]);
     for (int p = 0; p < 3; ++p)
     {
-        m_hPadCombo[p] = GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[p]);
         for (int j = 0; j < GetGamepadCount(); ++j)
         {
             std::string name = GetGamepadName(j);
@@ -320,19 +320,11 @@ bool CConfigDialog::OnDefault(WPARAM /*wParam*/, LPARAM /*lParam*/)
 bool CConfigDialog::OnOK(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
     CFileWriter writer;
-    if (!writer.Open("keyconfig.dat"))
-    {
-        // Shift-JIS: "ボタン設定ファイルの書出しに失敗しました。" / "エラー"
-        MessageBoxA(m_hWnd,
-            "\x83\x7b\x83\x5e\x83\x93\x90\xdd\x92\xe8\x83\x74\x83\x40\x83\x43\x83\x8b\x82\xcc\x8f\x91\x8f\x6f\x82\xb5\x82\xc9\x8e\xb8\x94\x73\x82\xb5\x82\xdc\x82\xb5\x82\xbd\x81\x42",
-            "\x83\x47\x83\x89\x81\x5b", MB_ICONERROR);
-    }
-    else
+    if (writer.Open("keyconfig.dat"))
     {
         for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
-            int val = m_keyDialog.GetEdit(i).GetValue();
-            if (!writer.WriteData(&val, sizeof(val)))
+            if (!writer.WriteData(&m_keyDialog.GetEdit(i).GetValueRef(), sizeof(int)))
             {
                 break;
             }
@@ -345,17 +337,23 @@ bool CConfigDialog::OnOK(WPARAM /*wParam*/, LPARAM /*lParam*/)
         writer.WriteData(&pad2, sizeof(pad2));
         for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
-            int val = m_padDialog.GetEdit(i).GetValue();
-            if (!writer.WriteData(&val, sizeof(val)))
+            if (!writer.WriteData(&m_padDialog.GetEdit(i).GetValueRef(), sizeof(int)))
             {
                 break;
             }
         }
         writer.Close();
     }
+    else
+    {
+        // Shift-JIS: "ボタン設定ファイルの書出しに失敗しました。" / "エラー"
+        MessageBoxA(m_hWnd,
+            "\x83\x7b\x83\x5e\x83\x93\x90\xdd\x92\xe8\x83\x74\x83\x40\x83\x43\x83\x8b\x82\xcc\x8f\x91\x8f\x6f\x82\xb5\x82\xc9\x8e\xb8\x94\x73\x82\xb5\x82\xdc\x82\xb5\x82\xbd\x81\x42",
+            "\x83\x47\x83\x89\x81\x5b", MB_ICONERROR);
+    }
 
     g_Config.masterVolume = static_cast<int>(SendDlgItemMessageA(m_hWnd, 1001, TBM_GETPOS, 0, 0));
-    g_Config.fullScreen = (IsDlgButtonChecked(m_hWnd, 1008) != 0) ? 1 : 0;
+    g_Config.fullScreen = IsDlgButtonChecked(m_hWnd, 1008) & 1;
     if (!SaveConfigFile())
     {
         // Shift-JIS: "設定ファイルの書出しに失敗しました。" / "エラー"
@@ -404,21 +402,21 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR lpCmd
             MessageBoxA(NULL,
                 "\x81\x75\x83\x51\x81\x5b\x83\x80\x96\x7b\x91\xcc\x81\x76\x82\xe0\x82\xb5\x82\xad\x82\xcd\x81\x75\x83\x51\x81\x5b\x83\x80\x90\xdd\x92\xe8\x81\x76\x82\xaa\x8a\xf9\x82\xc9\x8b\x4e\x93\xae\x82\xb5\x82\xc4\x82\xa2\x82\xdc\x82\xb7\x81\x42",
                 "Error", MB_ICONERROR);
-            return 0;
+            return -1;
         }
     }
 
     std::string exePath;
     exePath.resize(520, '\0');
     GetModuleFileNameA(NULL, &exePath[0], static_cast<DWORD>(exePath.size()));
-    size_t pos = exePath.rfind('\\');
+    size_t pos = exePath.rfind("\\");
     if (pos == std::string::npos)
     {
         // Shift-JIS: "カレントディレクトリの取得に失敗しました" / "エラー"
         MessageBoxA(NULL,
             "\x83\x4a\x83\x8c\x83\x93\x83\x67\x83\x66\x83\x42\x83\x8c\x83\x4e\x83\x67\x83\x8a\x82\xcc\x8e\xe6\x93\xbe\x82\xc9\x8e\xb8\x94\x73\x82\xb5\x82\xdc\x82\xb5\x82\xbd",
             "\x83\x47\x83\x89\x81\x5b", MB_ICONERROR);
-        return 0;
+        return -1;
     }
 
     exePath = exePath.substr(0, pos);

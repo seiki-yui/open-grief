@@ -104,9 +104,19 @@ LRESULT CALLBACK CNativeWindow::WindowProc(HWND hWnd, UINT msg, WPARAM wParam, L
             SetFocus(NULL);
         }
     }
-    else if ((msg == WM_ACTIVATE || msg == WM_SHOWWINDOW) && wParam == 0)
+    else if (msg == WM_ACTIVATE)
     {
-        SetFocus(NULL);
+        if (wParam == 0)
+        {
+            SetFocus(NULL);
+        }
+    }
+    else if (msg == WM_SHOWWINDOW)
+    {
+        if (wParam == 0)
+        {
+            SetFocus(NULL);
+        }
     }
 
     std::map<HWND, CNativeWindow*>& wmap = GetWindowMap();
@@ -117,9 +127,21 @@ LRESULT CALLBACK CNativeWindow::WindowProc(HWND hWnd, UINT msg, WPARAM wParam, L
     }
 
     CNativeWindow* self = it->second;
+    self->m_notifyResult = 0;
     WNDPROC prev = self->m_prevWndProc;
     bool handled = self->OnMessage(hWnd, msg, wParam, lParam, &result);
 
+    it = wmap.find(hWnd);
+    if (it == wmap.end())
+    {
+        if (!handled)
+        {
+            return DefWindowProcA(hWnd, msg, wParam, lParam);
+        }
+        return (msg != WM_CREATE) ? result : 0;
+    }
+
+    self = it->second;
     if (msg == WM_DESTROY)
     {
         self->Unsubclass();
@@ -169,55 +191,58 @@ INT_PTR CNativeDialog::DoModal(HINSTANCE hInstance, LPCTSTR templateName, HWND h
 
 HWND CNativeDialog::CreateModeless(HINSTANCE hInstance, LPCTSTR templateName, HWND hParent)
 {
-    if (m_hWnd != NULL)
+    if (m_hWnd == NULL)
     {
-        return NULL;
+        s_pendingDialog = this;
+        m_hWnd = CreateDialogParamA(hInstance, templateName, hParent, DialogProc, 0);
+        if (IsWindow(m_hWnd) == TRUE)
+        {
+            GetWindowMap().insert(std::make_pair(m_hWnd, this));
+        }
     }
-    s_pendingDialog = this;
-    return CreateDialogParamA(hInstance, templateName, hParent, DialogProc, 0);
+    return m_hWnd;
 }
 
 INT_PTR CALLBACK CNativeDialog::DialogProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     std::map<HWND, CNativeWindow*>& wmap = GetWindowMap();
     std::map<HWND, CNativeWindow*>::iterator it = wmap.find(hWnd);
-    if (it == wmap.end())
+    if (it != wmap.end())
     {
-        if (msg == WM_INITDIALOG)
+        LRESULT result = 0;
+        bool handled = it->second->OnMessage(hWnd, msg, wParam, lParam, &result);
+        if (handled && result == 0)
         {
-            if (s_pendingDialog != NULL)
-            {
-                CNativeDialog* dlg = s_pendingDialog;
-                s_pendingDialog = NULL;
-                wmap[hWnd] = dlg;
-                dlg->m_hWnd = hWnd;
-                std::map<UINT, MsgHandler>::iterator mit = dlg->m_msgHandlers.find(WM_INITDIALOG);
-                if (mit != dlg->m_msgHandlers.end())
-                {
-                    mit->second(wParam, lParam);
-                }
-            }
-            return TRUE;
+            result = 1;
         }
-        return FALSE;
-    }
-
-    LRESULT result = 0;
-    CNativeWindow* self = it->second;
-    bool handled = self->OnMessage(hWnd, msg, wParam, lParam, &result);
-    if (handled && result == 0)
-    {
-        result = 1;
-    }
-    if (msg == WM_DESTROY)
-    {
-        wmap.erase(it);
+        if (msg == WM_DESTROY)
+        {
+            wmap.erase(it);
+            return result;
+        }
+        if ((msg == WM_CTLCOLORDLG || msg == WM_CTLCOLORSTATIC || msg == WM_CTLCOLOREDIT) &&
+            it->second->m_hBrush != NULL)
+        {
+            return reinterpret_cast<LRESULT>(it->second->m_hBrush);
+        }
         return result;
     }
-    if ((msg == WM_CTLCOLORDLG || msg == WM_CTLCOLORSTATIC || msg == WM_CTLCOLOREDIT) &&
-        self->m_hBrush != NULL)
+
+    if (msg == WM_INITDIALOG)
     {
-        return reinterpret_cast<LRESULT>(self->m_hBrush);
+        if (s_pendingDialog != NULL)
+        {
+            CNativeDialog* dlg = s_pendingDialog;
+            wmap.insert(std::make_pair(hWnd, dlg));
+            s_pendingDialog->m_hWnd = hWnd;
+            s_pendingDialog = NULL;
+            std::map<UINT, MsgHandler>::iterator mit = dlg->m_msgHandlers.find(WM_INITDIALOG);
+            if (mit != dlg->m_msgHandlers.end())
+            {
+                mit->second(wParam, lParam);
+            }
+        }
+        return TRUE;
     }
-    return result;
+    return FALSE;
 }
