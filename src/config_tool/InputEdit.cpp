@@ -193,10 +193,12 @@ CInputEdit::CInputEdit()
                           SHIFTJIS_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                           DEFAULT_QUALITY, DEFAULT_PITCH,
                           "\x82\x6c\x82\x72 \x83\x53\x83\x56\x83\x62\x83\x4e");
-    RegisterMessage(WM_PAINT, std::tr1::bind(&CInputEdit::OnPaint, this,
-                    std::tr1::placeholders::_1, std::tr1::placeholders::_2));
-    RegisterMessage(WM_ERASEBKGND, std::tr1::bind(&CInputEdit::OnEraseBkgnd, this,
-                    std::tr1::placeholders::_1, std::tr1::placeholders::_2));
+    RegisterMessage(WM_PAINT, &CInputEdit::OnPaint, this);
+    RegisterMessage(WM_ERASEBKGND, &CInputEdit::OnEraseBkgnd, this);
+    RegisterMessage(WM_DRAWITEM, &CInputEdit::OnEraseBkgnd, this);
+    RegisterMessage(WM_LBUTTONDOWN, &CInputEdit::OnMouseClick, this);
+    RegisterMessage(WM_RBUTTONDOWN, &CInputEdit::OnMouseClick, this);
+    RegisterMessage(WM_LBUTTONDBLCLK, &CInputEdit::OnMouseClick, this);
 }
 
 CInputEdit::~CInputEdit()
@@ -252,12 +254,19 @@ bool CInputEdit::OnEraseBkgnd(WPARAM /*wParam*/, LPARAM /*lParam*/)
     return true;
 }
 
+bool CInputEdit::OnMouseClick(WPARAM wParam, LPARAM /*lParam*/)
+{
+    SendMessageA(GetDlgItem(m_hWnd, LOWORD(wParam)), EM_SETSEL, 0, 0);
+    SetFocus(m_hWnd);
+    InvalidateRect(m_hWnd, NULL, TRUE);
+    return true;
+}
+
 CInputDialog::CInputDialog()
 {
     m_hBrushWhite = CreateSolidBrush(RGB(255, 255, 255));
     m_hBrushRed = CreateSolidBrush(RGB(255, 0, 0));
-    RegisterMessage(WM_INITDIALOG, std::tr1::bind(&CInputDialog::OnInitDialog, this,
-                    std::tr1::placeholders::_1, std::tr1::placeholders::_2));
+    RegisterMessage(WM_INITDIALOG, &CInputDialog::OnInitDialog, this);
 }
 
 CInputDialog::~CInputDialog()
@@ -294,9 +303,8 @@ bool CInputDialog::OnMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, 
         WORD notify = HIWORD(wParam);
         if (notify == EN_SETFOCUS || notify == EN_KILLFOCUS)
         {
-            HWND hCtrl = GetDlgItem(m_hWnd, LOWORD(wParam));
-            SendMessageA(hCtrl, EM_SETSEL, 0, 0);
-            InvalidateRect(hCtrl, NULL, TRUE);
+            SendMessageA(GetDlgItem(m_hWnd, LOWORD(wParam)), EM_SETSEL, 0, 0);
+            InvalidateRect(GetDlgItem(m_hWnd, LOWORD(wParam)), NULL, TRUE);
             return true;
         }
     }

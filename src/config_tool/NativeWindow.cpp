@@ -30,21 +30,6 @@ CNativeWindow::~CNativeWindow()
     }
 }
 
-void CNativeWindow::RegisterMessage(UINT msg, const MsgHandler& handler)
-{
-    m_msgHandlers[msg] = handler;
-}
-
-void CNativeWindow::RegisterCommand(UINT id, const MsgHandler& handler)
-{
-    m_cmdHandlers[id] = handler;
-}
-
-void CNativeWindow::RegisterNotify(UINT id, UINT code, const NotifyHandler& handler)
-{
-    m_notifyMap[id][code] = handler;
-}
-
 bool CNativeWindow::OnMessage(HWND /*hWnd*/, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT* /*result*/)
 {
     bool handled = false;

@@ -19,24 +19,15 @@ CConfigDialog::CConfigDialog()
     m_hPadCombo[1] = NULL;
     m_hPadCombo[2] = NULL;
 
-    RegisterMessage(WM_INITDIALOG, std::tr1::bind(&CConfigDialog::OnInitDialog, this,
-                    std::tr1::placeholders::_1, std::tr1::placeholders::_2));
-    RegisterMessage(WM_CLOSE, std::tr1::bind(&CConfigDialog::OnClose, this,
-                    std::tr1::placeholders::_1, std::tr1::placeholders::_2));
-    RegisterMessage(WM_DESTROY, std::tr1::bind(&CConfigDialog::OnDestroy, this,
-                    std::tr1::placeholders::_1, std::tr1::placeholders::_2));
-    RegisterMessage(WM_TIMER, std::tr1::bind(&CConfigDialog::OnTimer, this,
-                    std::tr1::placeholders::_1, std::tr1::placeholders::_2));
-    RegisterMessage(WM_HSCROLL, std::tr1::bind(&CConfigDialog::OnHScroll, this,
-                    std::tr1::placeholders::_1, std::tr1::placeholders::_2));
-    RegisterCommand(IDABORT, std::tr1::bind(&CConfigDialog::OnDefault, this,
-                    std::tr1::placeholders::_1, std::tr1::placeholders::_2));
-    RegisterCommand(IDOK, std::tr1::bind(&CConfigDialog::OnOK, this,
-                    std::tr1::placeholders::_1, std::tr1::placeholders::_2));
-    RegisterCommand(IDCANCEL, std::tr1::bind(&CConfigDialog::OnCancel, this,
-                    std::tr1::placeholders::_1, std::tr1::placeholders::_2));
-    RegisterNotify(1076, TCN_SELCHANGE, std::tr1::bind(&CConfigDialog::OnTabChange, this,
-                   std::tr1::placeholders::_1));
+    RegisterMessage(WM_INITDIALOG, &CConfigDialog::OnInitDialog, this);
+    RegisterMessage(WM_CLOSE, &CConfigDialog::OnClose, this);
+    RegisterMessage(WM_DESTROY, &CConfigDialog::OnDestroy, this);
+    RegisterMessage(WM_TIMER, &CConfigDialog::OnTimer, this);
+    RegisterMessage(WM_HSCROLL, &CConfigDialog::OnHScroll, this);
+    RegisterCommand(IDABORT, &CConfigDialog::OnDefault, this);
+    RegisterCommand(IDOK, &CConfigDialog::OnOK, this);
+    RegisterCommand(IDCANCEL, &CConfigDialog::OnCancel, this);
+    RegisterNotify(1076, TCN_SELCHANGE, &CConfigDialog::OnTabChange, this);
 }
 
 CConfigDialog::~CConfigDialog()
@@ -223,16 +214,16 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
         {
             if (GetPressedPadInput(p) >= 0)
             {
-                return true;
+                return false;
             }
         }
     }
     m_waitRelease = false;
 
-    HWND hFocus = GetFocus();
-    CInputEdit* pKeyEdit = m_keyDialog.FindEditByHwnd(hFocus);
+    CInputEdit* pKeyEdit = m_keyDialog.FindEditByHwnd(GetFocus());
     if (pKeyEdit != NULL)
     {
+        bool keyHandled = false;
         for (int i = 0; i < 256; ++i)
         {
             if (i == 0x94 || i == 0x3A || i == 0x70)
@@ -243,22 +234,26 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
             {
                 pKeyEdit->SetValue(-1);
                 pKeyEdit->SetDeviceType(-1);
-                FocusNextEdit(pKeyEdit->GetHandle());
-                m_waitRelease = true;
-                return true;
+                keyHandled = true;
+                break;
             }
             if ((keys[i] & 0x80) != 0)
             {
                 pKeyEdit->SetValue(i);
                 pKeyEdit->SetDeviceType(-1);
-                FocusNextEdit(pKeyEdit->GetHandle());
-                m_waitRelease = true;
-                return true;
+                keyHandled = true;
+                break;
             }
+        }
+        if (keyHandled)
+        {
+            FocusNextEdit(pKeyEdit->GetHandle());
+            m_waitRelease = true;
+            return true;
         }
     }
 
-    CInputEdit* pPadEdit = m_padDialog.FindEditByHwnd(hFocus);
+    CInputEdit* pPadEdit = m_padDialog.FindEditByHwnd(GetFocus());
     if (pPadEdit != NULL)
     {
         int curId = reinterpret_cast<int>(GetMenu(pPadEdit->GetHandle()));

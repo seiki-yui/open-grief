@@ -18,9 +18,50 @@ public:
     HWND GetHandle() const { return m_hWnd; }
     static std::map<HWND, CNativeWindow*>& GetWindowMap();
 
-    void RegisterMessage(UINT msg, const MsgHandler& handler);
-    void RegisterCommand(UINT id, const MsgHandler& handler);
-    void RegisterNotify(UINT id, UINT code, const NotifyHandler& handler);
+    template <class T>
+    bool RegisterMessage(UINT msg, bool (T::*fn)(WPARAM, LPARAM), T* obj)
+    {
+        if (obj != NULL)
+        {
+            T* p = dynamic_cast<T*>(this);
+            if (p != NULL)
+            {
+                m_msgHandlers[msg] = std::tr1::bind(fn, p, std::tr1::placeholders::_1, std::tr1::placeholders::_2);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    template <class T>
+    bool RegisterCommand(WORD id, bool (T::*fn)(WPARAM, LPARAM), T* obj)
+    {
+        if (obj != NULL)
+        {
+            T* p = dynamic_cast<T*>(this);
+            if (p != NULL)
+            {
+                m_cmdHandlers[id] = std::tr1::bind(fn, p, std::tr1::placeholders::_1, std::tr1::placeholders::_2);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    template <class T>
+    bool RegisterNotify(UINT id, UINT code, bool (T::*fn)(NMHDR*), T* obj)
+    {
+        if (obj != NULL)
+        {
+            T* p = dynamic_cast<T*>(this);
+            if (p != NULL)
+            {
+                m_notifyMap[id][code] = std::tr1::bind(fn, p, std::tr1::placeholders::_1);
+                return true;
+            }
+        }
+        return false;
+    }
 
     bool Subclass(HWND hWnd);
     bool Unsubclass();

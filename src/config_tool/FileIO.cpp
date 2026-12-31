@@ -125,8 +125,6 @@ void ResetConfigDefaults()
 bool LoadConfigFile()
 {
     ResetConfigDefaults();
-    static const boost::filesystem::path::codecvt_type& s_pathCodecvt = boost::filesystem::path::codecvt();
-    (void)s_pathCodecvt;
     if (GetFileAttributesA("config.dat") == INVALID_FILE_ATTRIBUTES)
     {
         return false;
@@ -137,12 +135,10 @@ bool LoadConfigFile()
         return false;
     }
     DWORD size = 0;
-    if (reader.Read(&size, sizeof(size)) && reader.Read(&g_Config, size))
+    if (reader.ReadData(&size, sizeof(size)) && reader.ReadData(&g_Config, size))
     {
-        reader.Close();
         return true;
     }
-    reader.Close();
     return false;
 }
 
@@ -154,11 +150,9 @@ bool SaveConfigFile()
         return false;
     }
     DWORD size = sizeof(g_Config);
-    if (writer.Write(&size, sizeof(size)) && writer.Write(&g_Config, size))
+    if (writer.WriteData(&size, sizeof(size)) && writer.WriteData(&g_Config, size))
     {
-        writer.Close();
         return true;
     }
-    writer.Close();
     return false;
 }

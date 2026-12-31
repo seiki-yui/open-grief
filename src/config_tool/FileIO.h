@@ -6,7 +6,7 @@
 class CFileReader
 {
 public:
-    CFileReader() : m_hFile(NULL), m_dwReadBytes(0) {}
+    CFileReader() : m_hFile(NULL) {}
     virtual ~CFileReader();
 
     virtual bool Open(const char* path);
@@ -17,6 +17,9 @@ public:
     virtual void Seek(LONG distance, DWORD method);
     virtual DWORD GetFileSize() const;
 
+    template <class T>
+    bool ReadData(T* out, DWORD size = sizeof(T)) { return this->Read(out, size); }
+
 protected:
     HANDLE m_hFile;       // +0x04
     DWORD m_dwReadBytes;  // +0x08
@@ -26,7 +29,7 @@ protected:
 class CFileWriter
 {
 public:
-    CFileWriter() : m_hFile(NULL), m_dwWrittenBytes(0) {}
+    CFileWriter() : m_hFile(NULL) {}
     virtual ~CFileWriter();
 
     virtual bool Open(const char* path);
@@ -35,6 +38,9 @@ public:
     virtual bool Write(const void* buffer, DWORD size);
     virtual DWORD GetWrittenBytes() const;
     virtual void Seek(LONG distance, DWORD method);
+
+    template <class T>
+    bool WriteData(const T* in, DWORD size = sizeof(T)) { return this->Write(in, size); }
 
 protected:
     HANDLE m_hFile;          // +0x04
