@@ -1521,6 +1521,8 @@ address,size,zone,name,mangled,status
 0x00438844,24,sdk,c_dfDIKeyboard,_c_dfDIKeyboard,format
 0x00438a4c,24,sdk,c_dfDIMouse2,_c_dfDIMouse2,format
 0x00443800,4,crt,__security_cookie,___security_cookie,data
+0x00445b18,3996,app,g_KeyNameTable,?g_KeyNameTable@@3PAUKeyNameEntry@@A,bytes
+0x00446ab8,1800,app,g_PadNameTable,?g_PadNameTable@@3PAUKeyNameEntry@@A,bytes
 0x004471c0,108,app,g_EditCtrlIds,?g_EditCtrlIds@@3PAHA,bytes
 0x00448798,60,app,g_Config,?g_Config@@3UConfigData@@A,data
 0x004487d8,4,app,CNativeDialog::s_pendingDialog,?s_pendingDialog@CNativeDialog@@1PAV1@A,data

@@ -62,13 +62,13 @@ def main() -> int:
         return r.returncode
 
     src_dir = os.path.join(ROOT, tcfg["src_dir"])
-    # 当前五个编译单元的顺序依据全局初始化表和 DirectInput 数据布局推断。
+    # 配置读写和三个控件类随主对话框编译。共享模块的顺序依据原版函数分组与初始化表推断。
     ordered_names = [
         "ConfigDialog.cpp",
-        "FileIO.cpp",
         "DirectInput.cpp",
-        "NativeWindow.cpp",
         "FilePath.cpp",
+        "NativeDialog.cpp",
+        "NativeWindow.cpp",
     ]
     sources = [os.path.join(src_dir, n) for n in ordered_names]
     for s in sources:

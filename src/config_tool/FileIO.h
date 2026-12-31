@@ -130,22 +130,3 @@ protected:
     HANDLE m_hFile;          // +0x04
     DWORD m_dwWrittenBytes;  // +0x08
 };
-
-// config.dat 载荷结构（精确 0x3C = 60 字节，对应原版全局 0x00448798）
-struct ConfigData
-{
-    int masterVolume;   // +0x00 默认 100
-    int bgmVolume;      // +0x04 默认 100
-    int seVolume;       // +0x08 默认 100
-    int reserved_0c;    // +0x0C 默认 0
-    int reserved_10;    // +0x10 默认 0
-    int unknown_14;     // +0x14 默认 50 (0x32)
-    int fullScreen;     // +0x18 默认 0（config.dat 第 29 字节）
-    char fontName[32];  // +0x1C 默认 Shift-JIS "梅明朝"
-};
-
-extern ConfigData g_Config;
-
-void ResetConfigDefaults();
-bool LoadConfigFile();
-bool SaveConfigFile();

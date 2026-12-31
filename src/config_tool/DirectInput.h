@@ -53,4 +53,3 @@ extern CDirectInput g_input;
 
 float GetPadAxis(const DIJOYSTATE* state, int code);
 unsigned char CheckPadInput(const DIJOYSTATE* state, int code);
-int GetPressedPadInput(int padIndex);

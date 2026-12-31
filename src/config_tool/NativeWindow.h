@@ -54,7 +54,15 @@ public:
         }
     }
 
-    bool Subclass(HWND hWnd);
+    bool Subclass(HWND hWnd)
+    {
+        m_hWnd = hWnd;
+        GetWindowMap()[m_hWnd] = this;
+        m_prevWndProc = reinterpret_cast<WNDPROC>(GetWindowLongA(m_hWnd, GWL_WNDPROC));
+        SetWindowLongA(m_hWnd, GWL_WNDPROC, reinterpret_cast<LONG>(SubclassProc));
+        return true;
+    }
+
     bool Unsubclass();
 
 protected:
@@ -70,20 +78,4 @@ protected:
     std::map<UINT, MsgHandler> m_cmdHandlers;                    // +0x24
     std::map<UINT, std::map<UINT, NotifyHandler> > m_notifyMap;  // +0x34
     HBRUSH m_hBrush;                                             // +0x44
-};
-
-// 原生 Win32 对话框封装基类（对应原版 CNativeDialog）
-class CNativeDialog : public CNativeWindow
-{
-public:
-    CNativeDialog();
-    virtual ~CNativeDialog() {}
-    virtual bool OnMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT* result);
-
-    INT_PTR DoModal(HINSTANCE hInstance, LPCTSTR templateName, HWND hParent);
-    HWND CreateModeless(HINSTANCE hInstance, LPCTSTR templateName, HWND hParent);
-
-protected:
-    static INT_PTR CALLBACK DialogProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-    static CNativeDialog* s_pendingDialog;  // 对应原版 DAT_004487d8
 };
