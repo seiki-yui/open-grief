@@ -98,6 +98,7 @@ d:\Administrator\Desktop\26-12-28 OpenGrief\
 | MSVC IDE DLL | `D:\Programs\Environment\MSVC10\Program Files\Microsoft Visual Studio 10.0\Common7\IDE` | 运行 `cl.exe`/`link.exe` 时需加入 `PATH` |
 | Windows SDK 7.1 | `D:\Programs\Environment\MSVC10\Program Files\Microsoft SDKs\Windows\v7.1` | 含 `Bin\rc.exe`、`Include\Windows.h`、`Lib\{kernel32,user32,gdi32,ole32,imm32,winmm,uuid}.lib` |
 | DirectX SDK (June 2010) | `D:\Programs\Environment\DXSDK_Jun10` | `tar.exe` 免安装提取 `Include`、`Lib\x86`、`Utilities\bin\x86`；含 `d3d9.h`/`d3dx9.h`/`dinput.h`/`dsound.h` 及对应 `.lib` |
+| Boost 1.47.0 | `D:\Programs\Environment\boost_1_47_0` | **已实证锁定**（发布于 `2011-07-12`）：`exception_ptr.hpp` 行号 `123` 与 `class boost::exception_ptr` 签名精确匹配原版 `ConfigTool.exe` 与 `griefsyndrome.exe`（1.44–1.46.1 为 `typedef shared_ptr`）。静态库位于 `stage\lib\` |
 | Ghidra 12.2 | `D:\Programs\Environment\Ghidra\ghidra_12.2_PUBLIC` | 已在 `support\launch.properties` 设置 `JAVA_HOME_OVERRIDE=D:\Programs\Environment\Java\openjdk-26.0.1` |
 | OpenJDK 26.0.1 | `D:\Programs\Environment\Java\openjdk-26.0.1` | 供 Ghidra 12.2 使用（本机另装有 JDK 17、JDK 21） |
 | Python | `D:\Programs\Environment\Python\3.14.6\python.exe` | 自动化分析、比对、构建脚本 |
