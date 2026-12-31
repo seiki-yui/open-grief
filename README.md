@@ -8,6 +8,12 @@
 >
 > **开发者与 AI Agent 交接入口**：完整二进制体检数据、已验证工具链路径、踩坑记录与当前进度请优先阅读 [AGENTS.md](AGENTS.md)。
 
+## 当前进展
+
+Milestone 1 正在还原 `ConfigTool.exe`。截至 2026-12-31，原生构建能够完成，62 项跟踪目标中已定位 61 项，50 项通过地址掩码及已知引用检查，其中 5 项函数体的原始字节相同。整份 EXE 尚未逐字节一致。
+
+[构建与验证步骤](docs/research/configtool.md) 包含 Capstone 离线安装、回归检查和实验记录。函数级报告用于定位差异，最终以完整 EXE 文件比较为准。
+
 ---
 
 ## 核心原则
@@ -38,6 +44,7 @@ OpenGrief/
 ├── config/                # project.toml 与符号表 CSV
 ├── tools/                 # 构建、逐字节比对与 Ghidra 自动化脚本
 ├── reference/             # [已忽略] 外部参考仓库（如 cirno-labs/th06）
+├── archive/               # [已忽略] 本地长期交接档案
 ├── build/                 # [已忽略] 构建产物与 Ghidra 工程
 └── downloads/             # [已忽略] 临时安装包缓存
 ```
