@@ -113,6 +113,7 @@ def main() -> int:
         "/DYNAMICBASE",
         "/NXCOMPAT",
         "/TSAWARE",
+        f"/MAP:{os.path.join(ROOT, 'build', 'ConfigTool.map')}",
         f"/OUT:{out_exe}",
         *objs,
         res_path,

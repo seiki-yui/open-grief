@@ -6,8 +6,10 @@
 #include <imm.h>
 #include <boost/lexical_cast.hpp>
 #include <boost/filesystem.hpp>
+#include <boost/exception_ptr.hpp>
 
 static const int g_PadComboIds[3] = { 1007, 1008, 1009 };
+static CConfigDialog g_ConfigDialog;
 
 CConfigDialog::CConfigDialog()
     : m_hTab(NULL)
@@ -424,10 +426,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR lpCmd
     SetCurrentDirectoryA(exePath.c_str());
     CoInitialize(NULL);
 
-    static CConfigDialog s_dialog;
-    if (s_dialog.GetHandle() == NULL)
+    if (g_ConfigDialog.GetHandle() == NULL)
     {
-        s_dialog.DoModal(hInstance, MAKEINTRESOURCEA(101), NULL);
+        g_ConfigDialog.DoModal(hInstance, MAKEINTRESOURCEA(101), NULL);
     }
     return 0;
 }
