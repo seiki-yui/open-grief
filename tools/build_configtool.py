@@ -60,9 +60,18 @@ def prepare_resources(folder, target, original=None):
         manifests = [raw for typ, _, _, raw in items if typ == 24]
         if len(manifests) != 1:
             raise ValueError("原版应只含一个 RT_MANIFEST")
-        with tempfile.TemporaryDirectory(dir=folder) as tmp:
-            temp_res = Path(tmp) / res.name
-            temp_manifest = Path(tmp) / manifest.name
+        # 让缓存继承 build 目录权限。Windows 上从私有临时目录移动出来的文件
+        # 会保留原来的访问限制，导致换一个构建账户后无法读取。
+        with ExitStack() as cleanup:
+            def staging_file(name):
+                fd, tmp = tempfile.mkstemp(dir=folder, prefix=name + ".")
+                os.close(fd)
+                path = Path(tmp)
+                cleanup.callback(path.unlink, missing_ok=True)
+                return path
+
+            temp_res = staging_file(res.name)
+            temp_manifest = staging_file(manifest.name)
             write_res(temp_res, (item for item in items if item[0] != 24))
             temp_manifest.write_bytes(manifests[0])
             verify(temp_res, "res_sha256")
