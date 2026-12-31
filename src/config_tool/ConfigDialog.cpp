@@ -1,10 +1,8 @@
 ﻿#include <windows.h>
 #include <objbase.h>
 #include <cstring>
-#include <boost/lexical_cast.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/exception_ptr.hpp>
-
 #include "ConfigDialog.h"
 
 #pragma comment(lib, "imm32.lib")
@@ -191,7 +189,7 @@ int g_EditCtrlIds[27] = {
 // 全局基础目录字符串（对应原版 TU 1 0x0044722C / XCU 0x00437370）
 std::string g_baseDirectory("");
 
-static CConfigDialog g_ConfigDialog;
+static CConfigDialog s_dialog;
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR lpCmdLine, int /*nCmdShow*/)
 {
@@ -210,7 +208,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR lpCmd
     }
 
     std::string exePath;
-    exePath.resize(520, '\0');
+    exePath.resize(MAX_PATH * 2);
     GetModuleFileNameA(NULL, &exePath[0], static_cast<DWORD>(exePath.size()));
     size_t pos = exePath.rfind("\\");
     if (pos == std::string::npos)
@@ -226,9 +224,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR lpCmd
     SetCurrentDirectoryA(exePath.c_str());
     CoInitialize(NULL);
 
-    if (g_ConfigDialog.GetHandle() == NULL)
+    if (s_dialog.GetHandle() == NULL)
     {
-        g_ConfigDialog.DoModal(hInstance, MAKEINTRESOURCEA(101), NULL);
+        s_dialog.DoModal(hInstance, MAKEINTRESOURCEA(101), NULL);
     }
     return 0;
 }

@@ -1,0 +1,169 @@
+﻿#include <windows.h>
+#include <lmcons.h>
+#include <stdio.h>
+#include <string.h>
+#include "NativeWindow.h"
+#include "FilePath.h"
+
+// 只链接到独立测试程序。失败时保留源码行号，不输出文件内容或用户名。
+#define CHECK(condition) do { if (!(condition)) { fprintf(stderr, "line %d: %s\n", __LINE__, #condition); return false; } } while (0)
+
+static LONG WINAPI TestFilter(EXCEPTION_POINTERS*)
+{
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static bool TestPaths()
+{
+    const char text[] = "OpenGrief";
+    char path[MAX_PATH];
+    CHECK(GetFullPath("probe.bin", path, sizeof(path)));
+    CHECK(!GetFullPath("probe.bin", path, 1));
+    CHECK(GetFullPath("probe.bin", path, sizeof(path)));
+    CHECK(SaveBinaryFile(path, text, sizeof(text)));
+    CHECK(!SaveBinaryFile("missing\\probe.bin", text, sizeof(text)));
+    char directory[MAX_PATH];
+    GetDirectoryName(path, directory, sizeof(directory));
+    CHECK(std::string(directory) + "probe.bin" == path);
+    CHECK(CreateDirectoryA("folder.bin", NULL));
+    std::vector<std::string> files;
+    CHECK(GetFileList("*.bin", files));
+    CHECK(files.size() == 1 && files[0] == "probe.bin");
+    CHECK(!GetFileList("missing\\*.bin", files));
+    CHECK(files.size() == 1);
+
+    g_modulePath.Initialize(NULL, GetModuleHandleA(NULL));
+    std::string relative;
+    g_modulePath.GetRelativePath(path, relative);
+    CHECK(relative == "probe.bin");
+    g_modulePath.GetRelativePath(".\\probe.bin", path, sizeof(path));
+    CHECK(strcmp(path, "probe.bin") == 0);
+    CHECK(SetCurrentDirectoryA("folder.bin"));
+    SetModuleDirectory();
+    CHECK(GetFileAttributesA("probe.bin") != INVALID_FILE_ATTRIBUTES);
+
+    char name[UNLEN + 1];
+    DWORD size = sizeof(name);
+    CHECK(GetUserNameA(name, &size));
+    CHECK(GetUserNameString() == name);
+    LPTOP_LEVEL_EXCEPTION_FILTER previous = SetExceptionHandler(TestFilter);
+    CHECK(SetExceptionHandler(previous) == TestFilter);
+    return true;
+}
+
+static int commandCalls;
+static int notifyCalls;
+
+static bool OnCommand(WPARAM wParam, LPARAM lParam)
+{
+    ++commandCalls;
+    return wParam == MAKEWPARAM(42, BN_CLICKED) && lParam == 123;
+}
+
+static bool OnNotify(NMHDR* header)
+{
+    ++notifyCalls;
+    return header->idFrom == 42 && header->code == 7;
+}
+
+static bool TestDispatch(HINSTANCE instance, const char* className, HWND first)
+{
+    CNativeWindow window;
+    CHECK(window.Create(instance, className, "dispatch", WS_OVERLAPPEDWINDOW, 320, 240, SW_HIDE));
+    HWND handle = window.GetHandle();
+    window.RegisterCommand(42, OnCommand);
+    window.RegisterNotify(42, 7, OnNotify);
+    LRESULT result = 0;
+    CHECK(window.OnMessage(handle, WM_COMMAND, MAKEWPARAM(42, BN_CLICKED), 123, &result));
+    CHECK(!window.OnMessage(handle, WM_COMMAND, MAKEWPARAM(42, BN_DOUBLECLICKED), 123, &result));
+    CHECK(!window.OnMessage(handle, WM_COMMAND, MAKEWPARAM(43, BN_CLICKED), 123, &result));
+    CHECK(commandCalls == 1);
+
+    NMHDR header = { handle, 42, 7 };
+    LPARAM data = reinterpret_cast<LPARAM>(&header);
+    CHECK(window.OnMessage(handle, WM_NOTIFY, 42, data, &result));
+    header.idFrom = 43;
+    CHECK(!window.OnMessage(handle, WM_NOTIFY, 43, data, &result));
+    header.idFrom = 42;
+    header.code = 8;
+    CHECK(!window.OnMessage(handle, WM_NOTIFY, 42, data, &result));
+    CHECK(notifyCalls == 1);
+
+    // 移除映射后窗口仍存在，消息不再转交给它，另一扇窗口的映射应保留。
+    SendMessageA(handle, WM_COMMAND, MAKEWPARAM(42, BN_CLICKED), 123);
+    CHECK(commandCalls == 2);
+    CNativeWindow::RemoveWindow(handle);
+    CNativeWindow::RemoveWindow(handle);
+    CHECK(IsWindow(handle));
+    CHECK(CNativeWindow::GetWindowMap().count(handle) == 0);
+    CHECK(CNativeWindow::GetWindowMap().count(first) == 1);
+    SendMessageA(handle, WM_COMMAND, MAKEWPARAM(42, BN_CLICKED), 123);
+    CHECK(commandCalls == 2);
+    return true;
+}
+
+static bool TestWindow()
+{
+    HINSTANCE instance = GetModuleHandleA(NULL);
+    const char className[] = "OpenGriefSharedWindowTest";
+    CHECK(CNativeWindow::RegisterWindow(instance, className, MAKEINTRESOURCEA(1)));
+    HWND handle = NULL;
+    {
+        CNativeWindow window;
+        CHECK(window.Create(instance, className, "test", WS_OVERLAPPEDWINDOW, 320, 240, SW_HIDE));
+        handle = window.GetHandle();
+        CHECK(IsWindow(handle));
+        CHECK(CNativeWindow::GetWindowMap().find(handle) != CNativeWindow::GetWindowMap().end());
+        CHECK(!window.Create(instance, className, "second", WS_OVERLAPPEDWINDOW, 320, 240, SW_HIDE));
+        window.SetTitle("new title");
+        char title[32];
+        CHECK(GetWindowTextA(handle, title, sizeof(title)) == 9);
+        CHECK(strcmp(title, "new title") == 0);
+        SIZE extent = window.GetTextSize(title);
+        CHECK(extent.cx > 0 && extent.cy > 0);
+        window.Center();
+        RECT rect;
+        CHECK(GetWindowRect(handle, &rect));
+        CHECK(rect.left == (GetSystemMetrics(SM_CXSCREEN) - (rect.right - rect.left)) / 2);
+        CHECK(rect.top == (GetSystemMetrics(SM_CYSCREEN) - (rect.bottom - rect.top)) / 2);
+        CHECK(!IsWindowVisible(handle));
+        CHECK(TestDispatch(instance, className, handle));
+    }
+    CHECK(!IsWindow(handle));
+    CHECK(CNativeWindow::GetWindowMap().find(handle) == CNativeWindow::GetWindowMap().end());
+    CHECK(UnregisterClassA(className, instance));
+    return true;
+}
+
+// 定时器运行于测试进程的主线程。仅取消它自己打开的文件对话框。
+static bool cancelled;
+
+static void CALLBACK CancelDialog(HWND, UINT, UINT_PTR timer, DWORD)
+{
+    HWND window = GetActiveWindow();
+    char name[32];
+    if (window && GetWindowThreadProcessId(window, NULL) == GetCurrentThreadId() &&
+        GetClassNameA(window, name, sizeof(name)) && strcmp(name, "#32770") == 0)
+    {
+        cancelled = PostMessageA(window, WM_COMMAND, IDCANCEL, 0) != FALSE;
+        KillTimer(NULL, timer);
+    }
+}
+
+static bool TestBrowse(bool save)
+{
+    char path[MAX_PATH] = "";
+    cancelled = false;
+    UINT_PTR timer = SetTimer(NULL, 0, 100, CancelDialog);
+    CHECK(timer != 0);
+    bool selected = BrowseFile(NULL, "Binary\0*.bin\0", path, sizeof(path), save);
+    KillTimer(NULL, timer);
+    CHECK(cancelled && !selected);
+    CHECK(path[0] == '\0');
+    return true;
+}
+
+int main()
+{
+    return TestPaths() && TestWindow() && TestBrowse(false) && TestBrowse(true) ? 0 : 1;
+}

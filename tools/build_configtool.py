@@ -18,6 +18,11 @@ import prepare_vc10_crt
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_PATH = os.path.join(ROOT, "config", "project.toml")
+# 两组共享组件的归档方式仍为假设。由原生链接器按符号依赖选入对象。
+SHARED_LIBRARIES = {
+    "Common.lib": ("DirectInput", "FilePath"),
+    "NativeUI.lib": ("NativeDialog", "NativeWindow"),
+}
 
 
 def load_config() -> dict:
@@ -125,14 +130,8 @@ def build(tc, tcfg, sdk_crt=False):
 
     src_dir = os.path.join(ROOT, tcfg["src_dir"])
     # 配置读写和三个控件类随主对话框编译。四个共享组件由原生链接器按引用选入。
-    ordered_names = [
-        "ConfigDialog.cpp",
-        "DirectInput.cpp",
-        "FilePath.cpp",
-        "NativeDialog.cpp",
-        "NativeWindow.cpp",
-    ]
-    sources = [os.path.join(src_dir, n) for n in ordered_names]
+    units = ["ConfigDialog", *(unit for group in SHARED_LIBRARIES.values() for unit in group)]
+    sources = [os.path.join(src_dir, n + ".cpp") for n in units]
     for s in sources:
         if not os.path.exists(s):
             print(f"错误: 缺少源文件 {s}")
@@ -147,7 +146,7 @@ def build(tc, tcfg, sdk_crt=False):
     for old_obj in glob.glob(os.path.join(obj_dir, "*.obj")):
         os.remove(old_obj)
 
-    objs = []
+    objs = {}
     for src in sources:
         name = os.path.splitext(os.path.basename(src))[0]
         obj = os.path.join(obj_dir, name + ".obj")
@@ -179,13 +178,17 @@ def build(tc, tcfg, sdk_crt=False):
         r = subprocess.run(cmd, env=env, text=True)
         if r.returncode != 0:
             return r.returncode
-        objs.append(obj)
+        objs[name] = obj
 
-    shared = os.path.join(obj_dir, "Common.lib")
-    print(f"归档: {os.path.relpath(shared, ROOT)}")
-    r = subprocess.run([lib, "/nologo", "/LTCG", f"/OUT:{shared}", *objs[1:]], env=env)
-    if r.returncode != 0:
-        return r.returncode
+    libraries = []
+    for filename, members in SHARED_LIBRARIES.items():
+        shared = os.path.join(obj_dir, filename)
+        print(f"归档: {os.path.relpath(shared, ROOT)}")
+        r = subprocess.run([lib, "/nologo", "/LTCG", f"/OUT:{shared}",
+                            *(objs[name] for name in members)], env=env)
+        if r.returncode != 0:
+            return r.returncode
+        libraries.append(shared)
 
     cmd_link = [
         link,
@@ -205,8 +208,8 @@ def build(tc, tcfg, sdk_crt=False):
         "/TSAWARE",
         f"/MAP:{os.path.join(ROOT, 'build', 'ConfigTool.map')}",
         f"/OUT:{out_exe}",
-        objs[0],
-        shared,
+        objs["ConfigDialog"],
+        *libraries,
         # VS2010 Win32 项目的默认依赖。额外依赖由对应组件声明。
         "kernel32.lib",
         "user32.lib",

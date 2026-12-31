@@ -7,7 +7,6 @@
 #include <map>
 
 extern int g_EditCtrlIds[27];
-static const int g_PadComboIds[3] = { 1007, 1008, 1009 };
 
 // 按键配置子对话框（ID 103 键盘页 / ID 104 手柄页，对应原版 CInputDialog）
 class CInputDialog : public CNativeDialog
@@ -29,20 +28,6 @@ public:
     }
 
     CInputEdit& GetEdit(int index) { return m_edits[index]; }
-    int GetSelectedGamepad(HWND edit)
-    {
-        HMENU id = GetMenu(edit);
-        for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
-        {
-            if (reinterpret_cast<HMENU>(g_EditCtrlIds[i]) == id)
-            {
-                return static_cast<int>(SendMessageA(
-                    GetDlgItem(GetHandle(), g_PadComboIds[i / 9]), CB_GETCURSEL, 0, 0));
-            }
-        }
-        return -1;
-    }
-
     typedef std::map<HWND, CInputEdit*> EditMap;
     EditMap& GetEditMap() { return m_hwndToEdit; }
 

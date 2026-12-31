@@ -1,9 +1,9 @@
 ﻿#pragma once
 #include <windows.h>
 #include <commctrl.h>
+#include "ConfigData.h"
 #include <boost/lexical_cast.hpp>
 #include "DirectInput.h"
-#include "ConfigData.h"
 #include "InputDialog.h"
 
 // 游戏设置主对话框（ID 101，对应原版 CConfigDialog）
@@ -175,6 +175,22 @@ protected:
         }
     }
 
+    // 对应 OnTimer 中唯一按下标访问的三项手柄选择框编号。
+    int GetSelectedGamepad(HWND edit)
+    {
+        static const int padComboIds[3] = { 1007, 1008, 1009 };
+        HMENU id = GetMenu(edit);
+        for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
+        {
+            if (reinterpret_cast<HMENU>(g_EditCtrlIds[i]) == id)
+            {
+                return static_cast<int>(SendMessageA(
+                    GetDlgItem(m_padDialog.GetHandle(), padComboIds[i / 9]), CB_GETCURSEL, 0, 0));
+            }
+        }
+        return -1;
+    }
+
     bool OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
     {
         g_input.UpdateKeyboard();
@@ -230,7 +246,7 @@ protected:
         CInputDialog::EditMap::iterator padEdit = m_padDialog.GetEditMap().find(GetFocus());
         if (padEdit != m_padDialog.GetEditMap().end())
         {
-            int padSel = m_padDialog.GetSelectedGamepad(padEdit->second->GetHandle());
+            int padSel = GetSelectedGamepad(padEdit->second->GetHandle());
             if (!g_input.IsKeyPressed(DIK_ESCAPE) && GetAsyncKeyState(VK_ESCAPE) >= 0)
             {
                 int btn = GetPressedPadInput(padSel);
@@ -277,9 +293,9 @@ protected:
         ResetKeyDefaults();
         InvalidateRect(m_padDialog.GetHandle(), NULL, FALSE);
         InvalidateRect(m_keyDialog.GetHandle(), NULL, FALSE);
-        SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[0]), CB_SETCURSEL, 0, 0);
-        SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[1]), CB_SETCURSEL, 1, 0);
-        SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[2]), CB_SETCURSEL, 2, 0);
+        SendMessageA(GetDlgItem(m_padDialog.GetHandle(), 1007), CB_SETCURSEL, 0, 0);
+        SendMessageA(GetDlgItem(m_padDialog.GetHandle(), 1008), CB_SETCURSEL, 1, 0);
+        SendMessageA(GetDlgItem(m_padDialog.GetHandle(), 1009), CB_SETCURSEL, 2, 0);
         return true;
     }
 
@@ -295,11 +311,11 @@ protected:
                     break;
                 }
             }
-            int pad0 = static_cast<int>(SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[0]), CB_GETCURSEL, 0, 0));
+            int pad0 = static_cast<int>(SendMessageA(GetDlgItem(m_padDialog.GetHandle(), 1007), CB_GETCURSEL, 0, 0));
             writer.WriteData(&pad0, sizeof(pad0));
-            int pad1 = static_cast<int>(SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[1]), CB_GETCURSEL, 0, 0));
+            int pad1 = static_cast<int>(SendMessageA(GetDlgItem(m_padDialog.GetHandle(), 1008), CB_GETCURSEL, 0, 0));
             writer.WriteData(&pad1, sizeof(pad1));
-            int pad2 = static_cast<int>(SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[2]), CB_GETCURSEL, 0, 0));
+            int pad2 = static_cast<int>(SendMessageA(GetDlgItem(m_padDialog.GetHandle(), 1009), CB_GETCURSEL, 0, 0));
             writer.WriteData(&pad2, sizeof(pad2));
             for (unsigned int i = 0; i < CInputDialog::kTotalBindings; ++i)
             {

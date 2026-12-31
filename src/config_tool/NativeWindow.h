@@ -18,6 +18,17 @@ public:
     HWND GetHandle() const { return m_hWnd; }
     static std::map<HWND, CNativeWindow*>& GetWindowMap();
 
+    // 支持直接传入回调，也可由下面的模板绑定成员函数。
+    void RegisterCommand(WORD id, MsgHandler fn)
+    {
+        m_cmdHandlers[MAKEWPARAM(id, 0)] = fn;
+    }
+
+    void RegisterNotify(WORD id, UINT code, NotifyHandler fn)
+    {
+        m_notifyMap[id][code] = fn;
+    }
+
     template <class T>
     bool RegisterMessage(UINT msg, bool (T::*fn)(WPARAM, LPARAM), T* obj)
     {
@@ -46,23 +57,21 @@ public:
         return true;
     }
 
-    void Show(int cmd)
+    // 共享窗口接口。配置工具通过对话框资源创建窗口。
+    static bool RegisterWindow(HINSTANCE instance, LPCSTR className, LPCSTR icon);
+    bool Create(HINSTANCE instance, LPCSTR className, LPCSTR title, DWORD style,
+                int width, int height, int cmdShow);
+    void Center();
+    void SetTitle(LPCSTR title);
+    SIZE GetTextSize(LPCSTR text);
+
+    static void RemoveWindow(HWND hWnd)
     {
-        if (IsWindow(m_hWnd))
-        {
-            ShowWindow(m_hWnd, cmd);
-        }
+        GetWindowMap().erase(hWnd);
     }
 
-    bool Subclass(HWND hWnd)
-    {
-        m_hWnd = hWnd;
-        GetWindowMap()[m_hWnd] = this;
-        m_prevWndProc = reinterpret_cast<WNDPROC>(GetWindowLongA(m_hWnd, GWL_WNDPROC));
-        SetWindowLongA(m_hWnd, GWL_WNDPROC, reinterpret_cast<LONG>(SubclassProc));
-        return true;
-    }
-
+    void Show(int cmd);
+    bool Subclass(HWND hWnd);
     bool Unsubclass();
 
 protected:

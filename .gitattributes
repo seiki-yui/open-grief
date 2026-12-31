@@ -3,3 +3,4 @@ src/**/*.cpp text eol=crlf
 src/**/*.h text eol=crlf
 tools/**/*.py text eol=lf
 tools/**/*.java text eol=lf
+tools/tests/*.cpp text eol=crlf

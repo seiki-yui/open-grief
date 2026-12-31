@@ -1,4 +1,5 @@
 ﻿#include "NativeWindow.h"
+#include <cstring>
 
 CNativeWindow::CNativeWindow()
 {
@@ -138,4 +139,85 @@ std::map<HWND, CNativeWindow*>& CNativeWindow::GetWindowMap()
 {
     static std::map<HWND, CNativeWindow*> s_windowMap;
     return s_windowMap;
+}
+
+void CNativeWindow::Show(int cmd)
+{
+    if (IsWindow(m_hWnd))
+    {
+        ShowWindow(m_hWnd, cmd);
+    }
+}
+
+bool CNativeWindow::Subclass(HWND hWnd)
+{
+    m_hWnd = hWnd;
+    GetWindowMap()[m_hWnd] = this;
+    m_prevWndProc = reinterpret_cast<WNDPROC>(GetWindowLongA(m_hWnd, GWL_WNDPROC));
+    SetWindowLongA(m_hWnd, GWL_WNDPROC, reinterpret_cast<LONG>(SubclassProc));
+    return true;
+}
+
+// 窗口类注册与创建参数参照同版本程序的 Win32 初始化流程。注册一次后可复用该类。
+bool CNativeWindow::RegisterWindow(HINSTANCE instance, LPCSTR className, LPCSTR icon)
+{
+    WNDCLASSEXA wc = { 0 };
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = WindowProc;
+    wc.hInstance = instance;
+    wc.hIcon = LoadIconA(instance, icon);
+    wc.hIconSm = LoadIconA(instance, icon);
+    wc.hCursor = LoadCursorA(NULL, IDC_ARROW);
+    wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
+    wc.lpszClassName = className;
+    return RegisterClassExA(&wc) != 0;
+}
+
+bool CNativeWindow::Create(HINSTANCE instance, LPCSTR className, LPCSTR title,
+                           DWORD style, int width, int height, int cmdShow)
+{
+    if (IsWindow(m_hWnd))
+    {
+        return false;
+    }
+    m_hWnd = CreateWindowExA(WS_EX_APPWINDOW, className, title, style,
+                             CW_USEDEFAULT, CW_USEDEFAULT, width, height,
+                             NULL, NULL, instance, NULL);
+    if (m_hWnd == NULL)
+    {
+        return false;
+    }
+    GetWindowMap()[m_hWnd] = this;
+    ShowWindow(m_hWnd, cmdShow);
+    UpdateWindow(m_hWnd);
+    return true;
+}
+
+// 下面三个辅助操作依据共享窗口代码的系统依赖推断。
+void CNativeWindow::Center()
+{
+    RECT rect;
+    if (GetWindowRect(m_hWnd, &rect))
+    {
+        int x = (GetSystemMetrics(SM_CXSCREEN) - (rect.right - rect.left)) / 2;
+        int y = (GetSystemMetrics(SM_CYSCREEN) - (rect.bottom - rect.top)) / 2;
+        SetWindowPos(m_hWnd, NULL, x, y, 0, 0, SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+}
+
+void CNativeWindow::SetTitle(LPCSTR title)
+{
+    SetWindowTextA(m_hWnd, title);
+}
+
+SIZE CNativeWindow::GetTextSize(LPCSTR text)
+{
+    SIZE size = { 0, 0 };
+    HDC dc = GetDC(m_hWnd);
+    if (dc != NULL)
+    {
+        GetTextExtentPoint32A(dc, text, static_cast<int>(strlen(text)), &size);
+        ReleaseDC(m_hWnd, dc);
+    }
+    return size;
 }

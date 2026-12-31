@@ -1544,7 +1544,8 @@ address,size,zone,name,mangled,status
 0x00449ca0,360,app,g_input,?g_input@@3VCDirectInput@@A,data
 0x00449e10,272,app,g_modulePath,?g_modulePath@@3UCModulePath@@A,data
 0x00449f24,4,stl,std::_Facetptr<numpunct<char> >::_Psave,?_Psave@?$_Facetptr@V?$numpunct@D@std@@@std@@2PBVfacet@locale@2@B,data
-0x00449f28,20,app,CNativeWindow::s_windowMap and guard,,local
+0x00449f28,16,app,CNativeWindow::s_windowMap,,local
+0x00449f38,4,app,CNativeWindow::s_windowMap guard,,local
 0x00449f3c,8,boost,bad_exception ep,?ep@?1???$get_static_exception_object@Ubad_exception_@exception_detail@boost@@@exception_detail@boost@@YA?AVexception_ptr@2@XZ@4V32@A,data
 0x00449f44,4,boost,bad_exception ep guard,??_B?1???$get_static_exception_object@Ubad_exception_@exception_detail@boost@@@exception_detail@boost@@YA?AVexception_ptr@1@XZ@51,data
 0x00449f48,8,boost,bad_alloc ep,?ep@?1???$get_static_exception_object@Ubad_alloc_@exception_detail@boost@@@exception_detail@boost@@YA?AVexception_ptr@2@XZ@4V32@A,data
