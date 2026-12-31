@@ -1,0 +1,58 @@
+# OpenGrief 项目构建与分析配置
+# 所有路径均已于 2026-12-31 通过实机烟雾测试验证
+
+[project]
+name = "OpenGrief"
+description = "Grief Syndrome (黄昏小圆) 1.1 与 ConfigTool.exe 逐字节一致 C++ 反编译"
+test_game_dir = 'D:\Programs\Games\Madoka\Grief Syndrome'
+
+[toolchain]
+# Visual Studio 2010 RTM / Windows SDK 7.1 免安装提取路径
+msvc_dir = 'D:\Programs\Environment\MSVC10\Program Files\Microsoft Visual Studio 10.0\VC'
+msvc_bin = 'D:\Programs\Environment\MSVC10\Program Files\Microsoft Visual Studio 10.0\VC\bin'
+msvc_ide = 'D:\Programs\Environment\MSVC10\Program Files\Microsoft Visual Studio 10.0\Common7\IDE'
+msvc_include = 'D:\Programs\Environment\MSVC10\Program Files\Microsoft Visual Studio 10.0\VC\include'
+msvc_lib = 'D:\Programs\Environment\MSVC10\Program Files\Microsoft Visual Studio 10.0\VC\lib'
+
+winsdk_dir = 'D:\Programs\Environment\MSVC10\Program Files\Microsoft SDKs\Windows\v7.1'
+winsdk_bin = 'D:\Programs\Environment\MSVC10\Program Files\Microsoft SDKs\Windows\v7.1\Bin'
+winsdk_include = 'D:\Programs\Environment\MSVC10\Program Files\Microsoft SDKs\Windows\v7.1\Include'
+winsdk_lib = 'D:\Programs\Environment\MSVC10\Program Files\Microsoft SDKs\Windows\v7.1\Lib'
+
+# DirectX SDK (June 2010) 免安装提取路径
+dxsdk_dir = 'D:\Programs\Environment\DXSDK_Jun10'
+dxsdk_include = 'D:\Programs\Environment\DXSDK_Jun10\Include'
+dxsdk_lib = 'D:\Programs\Environment\DXSDK_Jun10\Lib\x86'
+dxsdk_bin = 'D:\Programs\Environment\DXSDK_Jun10\Utilities\bin\x86'
+
+# 预期精确编译器/链接器版本（源自原版 Rich Header 与烟雾测试验证）
+cl_version = "16.00.30319.01"
+link_version = "10.00.30319.01"
+
+[ghidra]
+install_dir = 'D:\Programs\Environment\Ghidra\ghidra_12.2_PUBLIC'
+analyze_headless = 'D:\Programs\Environment\Ghidra\ghidra_12.2_PUBLIC\support\analyzeHeadless.bat'
+java_home = 'D:\Programs\Environment\Java\openjdk-26.0.1'
+project_dir = "build/ghidra"
+
+[target.config_tool]
+name = "ConfigTool"
+original_exe = "orig/gs_1.1/ConfigTool.exe"
+expected_sha256 = "7d4a6d012e4112ebb072ce9ae6cbe1021c553fd692cd7c6bbc0fbbe30b0c91d6"
+expected_size = 471040
+image_base = 0x00400000
+entry_point = 0x0040E6B7
+symbols_csv = "config/configtool_symbols.csv"
+src_dir = "src/config_tool"
+
+[target.griefsyndrome]
+name = "griefsyndrome"
+original_exe_10 = "orig/gs_1.0/griefsyndrome.exe"
+original_exe_11 = "orig/gs_1.1/griefsyndrome.exe"
+expected_sha256_10 = "ef087f503cf9483bc4757b68724007a657992dd7c8a0a416d8c84c1960133124"
+expected_sha256_11 = "726e4bae33c7cf2fed0700ac24c23d87158ab36c23a193116bfdde04293c2893"
+expected_size = 2924032
+image_base = 0x00400000
+entry_point = 0x005AB4A3
+symbols_csv = "config/gs_symbols.csv"
+src_dir = "src/game"

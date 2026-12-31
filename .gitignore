@@ -1,0 +1,44 @@
+# OpenGrief Git 忽略规则
+# 严禁提交任何原版游戏二进制、资源包、微软安装包、构建产物与参考仓库副本
+
+# 原版游戏文件（仅保留校验和清单）
+orig/*
+!orig/checksums.sha256
+
+# 下载的临时安装包与工具压缩包
+downloads/
+
+# 构建输出、Ghidra 工程缓存与临时比对结果
+build/
+
+# 本地外部参考仓库（如 cirno-labs/th06）
+reference/
+
+# 常见二进制与编译中间产物
+*.exe
+*.dll
+*.dat
+*.iso
+*.zip
+*.7z
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.i64
+*.res
+*.log
+*.lib
+*.exp
+*.map
+*.pch
+*.manifest
+
+# 系统与编辑器临时文件
+Thumbs.db
+desktop.ini
+.DS_Store
+.vs/
+.vscode/
+*.user
+*.suo
