@@ -65,12 +65,8 @@ bool CNativeWindow::OnMessage(HWND /*hWnd*/, UINT msg, WPARAM wParam, LPARAM lPa
 
 bool CNativeWindow::Subclass(HWND hWnd)
 {
-    if (m_hWnd != NULL)
-    {
-        return false;
-    }
     m_hWnd = hWnd;
-    GetWindowMap()[hWnd] = this;
+    GetWindowMap()[m_hWnd] = this;
     m_prevWndProc = reinterpret_cast<WNDPROC>(GetWindowLongA(m_hWnd, GWL_WNDPROC));
     SetWindowLongA(m_hWnd, GWL_WNDPROC, reinterpret_cast<LONG>(WindowProc));
     return true;

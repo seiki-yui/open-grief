@@ -14,7 +14,9 @@ void UpdateKeyboard();
 void UpdateGamepads();
 
 const unsigned char* GetKeyStateBuffer();
+bool IsKeyPressed(unsigned char key);
 int GetGamepadCount();
+const DIJOYSTATE* GetGamepadState(int padIndex);
 std::string GetGamepadName(int index);
 bool IsPadInputPressed(int padIndex, int code);
 unsigned char CheckPadInput(const DIJOYSTATE* state, int code);

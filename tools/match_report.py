@@ -50,7 +50,7 @@ TARGET_FUNCS = [
     (0x004026A0, 1586, "CConfigDialog::OnInitDialog", r"OnInitDialog@CConfigDialog@@"),
     (0x00402CE0, 226, "CConfigDialog::ResetKeyDefaults", r"ResetKeyDefaults@CConfigDialog@@"),
     (0x00402DD0, 156, "CConfigDialog::OnTabChange", r"OnTabChange@CConfigDialog@@"),
-    (0x00402E70, 134, "CConfigDialog::FocusNextEdit", r"FocusNextEdit@CConfigDialog@@"),
+    (0x00402E70, 142, "CConfigDialog::FocusNextEdit", r"FocusNextEdit@CConfigDialog@@"),
     (0x00402F00, 624, "CConfigDialog::OnTimer", r"OnTimer@CConfigDialog@@"),
     (0x00403180, 170, "CConfigDialog::OnHScroll", r"OnHScroll@CConfigDialog@@"),
     (0x00403230, 218, "CConfigDialog::OnDefault", r"OnDefault@CConfigDialog@@"),

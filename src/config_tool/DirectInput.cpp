@@ -52,7 +52,7 @@ namespace
                 DIDEVICEINSTANCEA info;
                 info.dwSize = sizeof(DIDEVICEINSTANCEA);
                 g_padDevices.back()->GetDeviceInfo(&info);
-                std::string name(info.tszInstanceName);
+                std::string name(info.tszProductName);
                 g_padNames.push_back(name);
             }
             else
@@ -221,9 +221,23 @@ const unsigned char* GetKeyStateBuffer()
     return g_keyState;
 }
 
+bool IsKeyPressed(unsigned char key)
+{
+    return (g_keyState[key] & 0x80) != 0;
+}
+
 int GetGamepadCount()
 {
     return g_padCount;
+}
+
+const DIJOYSTATE* GetGamepadState(int padIndex)
+{
+    if (padIndex < 0 || padIndex >= g_padCount)
+    {
+        return NULL;
+    }
+    return &g_padStates[padIndex];
 }
 
 std::string GetGamepadName(int index)
@@ -247,33 +261,60 @@ unsigned char CheckPadInput(const DIJOYSTATE* st, int code)
     }
     switch (code)
     {
-    case 0x200: return static_cast<float>(st->lX) > 500.0f;
-    case 0x201: return static_cast<float>(st->lY) > 500.0f;
-    case 0x202: return static_cast<float>(st->lZ) > 500.0f;
-    case 0x203: return static_cast<float>(st->lX) < -500.0f;
-    case 0x204: return static_cast<float>(st->lY) < -500.0f;
-    case 0x205: return static_cast<float>(st->lZ) < -500.0f;
-    case 0x206: return static_cast<float>(st->lRx) > 500.0f;
-    case 0x207: return static_cast<float>(st->lRy) > 500.0f;
-    case 0x208: return static_cast<float>(st->lRz) > 500.0f;
-    case 0x209: return static_cast<float>(st->lRx) < -500.0f;
-    case 0x20A: return static_cast<float>(st->lRy) < -500.0f;
-    case 0x20B: return static_cast<float>(st->lRz) < -500.0f;
+    case 0x200:
+        if (static_cast<float>(st->lX) > 500.0f) return 1;
+        break;
+    case 0x201:
+        if (static_cast<float>(st->lY) > 500.0f) return 1;
+        break;
+    case 0x202:
+        if (static_cast<float>(st->lZ) > 500.0f) return 1;
+        break;
+    case 0x203:
+        if (static_cast<float>(st->lX) < -500.0f) return 1;
+        break;
+    case 0x204:
+        if (static_cast<float>(st->lY) < -500.0f) return 1;
+        break;
+    case 0x205:
+        if (static_cast<float>(st->lZ) < -500.0f) return 1;
+        break;
+    case 0x206:
+        if (static_cast<float>(st->lRx) > 500.0f) return 1;
+        break;
+    case 0x207:
+        if (static_cast<float>(st->lRy) > 500.0f) return 1;
+        break;
+    case 0x208:
+        if (static_cast<float>(st->lRz) > 500.0f) return 1;
+        break;
+    case 0x209:
+        if (static_cast<float>(st->lRx) < -500.0f) return 1;
+        break;
+    case 0x20A:
+        if (static_cast<float>(st->lRy) < -500.0f) return 1;
+        break;
+    case 0x20B:
+        if (static_cast<float>(st->lRz) < -500.0f) return 1;
+        break;
     case 0x20C:
         if (LOWORD(st->rgdwPOV[0]) == 0xFFFF) return 0;
-        return st->rgdwPOV[0] < 9000 || st->rgdwPOV[0] > 27000;
+        if (st->rgdwPOV[0] < 9000) return 1;
+        if (st->rgdwPOV[0] > 27000) return 1;
+        break;
     case 0x20D:
-        if (LOWORD(st->rgdwPOV[0]) == 0xFFFF) return 0;
-        return st->rgdwPOV[0] > 0 && st->rgdwPOV[0] < 18000;
+        if (LOWORD(st->rgdwPOV[0]) != 0xFFFF && st->rgdwPOV[0] > 0 && st->rgdwPOV[0] < 18000) return 1;
+        break;
     case 0x20E:
-        if (LOWORD(st->rgdwPOV[0]) == 0xFFFF) return 0;
-        return st->rgdwPOV[0] > 9000 && st->rgdwPOV[0] < 27000;
+        if (LOWORD(st->rgdwPOV[0]) != 0xFFFF && st->rgdwPOV[0] > 9000 && st->rgdwPOV[0] < 27000) return 1;
+        break;
     case 0x20F:
-        if (LOWORD(st->rgdwPOV[0]) == 0xFFFF) return 0;
-        return st->rgdwPOV[0] > 18000;
+        if (LOWORD(st->rgdwPOV[0]) != 0xFFFF && st->rgdwPOV[0] > 18000) return 1;
+        break;
     default:
-        return 0;
+        break;
     }
+    return 0;
 }
 
 bool IsPadInputPressed(int padIndex, int code)
