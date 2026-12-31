@@ -151,6 +151,27 @@ class ResourceCacheTest(unittest.TestCase):
 
 
 class CrtCacheTest(unittest.TestCase):
+    def test_only_verified_copies_reach_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "private"
+            cache = Path(tmp) / "cache"
+            source.mkdir()
+            cache.mkdir()
+            files = {"a.lib": ("a", hashlib.sha256(b"A").hexdigest()),
+                     "a.pdb": ("b", hashlib.sha256(b"B").hexdigest())}
+            (cache / "a.lib").write_bytes(b"old")
+            (source / "a").write_bytes(b"A")
+            (source / "b").write_bytes(b"damaged")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                crt.publish(source, cache, files)
+            self.assertEqual(list(cache.iterdir()), [cache / "a.lib"])
+            self.assertEqual((cache / "a.lib").read_bytes(), b"old")
+            (source / "b").write_bytes(b"B")
+            crt.publish(source, cache, files)
+            for name, (key, digest) in files.items():
+                crt.verify(cache / name, digest)
+                self.assertFalse((cache / name).samefile(source / key))
+
     def test_cache_requires_all_files_and_checks_every_digest(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

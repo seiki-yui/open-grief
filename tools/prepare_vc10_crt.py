@@ -2,6 +2,7 @@
 """从微软 VS2010 RTM 更新包离线提取两份 x86 静态库和配套符号，不运行安装程序。"""
 
 import argparse
+from contextlib import ExitStack
 import hashlib
 from pathlib import Path
 import shutil
@@ -50,6 +51,22 @@ def extract(tool, archive, folder, members):
             raise FileNotFoundError(f"{archive} 中未找到 {name}")
 
 
+def publish(source, destination, files):
+    """缓存应继承目标目录权限。Windows 直接移动私有临时文件会保留原访问限制。"""
+    with ExitStack() as cleanup:
+        pending = []
+        for name, (key, digest) in files.items():
+            with tempfile.NamedTemporaryFile(dir=destination, prefix=name + ".", delete=False) as out:
+                path = Path(out.name)
+                cleanup.callback(path.unlink, missing_ok=True)
+                with (source / key).open("rb") as src:
+                    shutil.copyfileobj(src, out)
+            verify(path, digest)
+            pending.append((path, destination / name))
+        for path, target in pending:
+            path.replace(target)
+
+
 def prepare(archive=ARCHIVE, seven_zip=None):
     if all((LIB_DIR / name).is_file() for name in FILES):
         for name, (_, digest) in FILES.items():
@@ -73,10 +90,7 @@ def prepare(archive=ARCHIVE, seven_zip=None):
         extract(seven_zip, archive, folder, [patch])
         extract(seven_zip, folder / patch, folder, ["QFE.cab"])
         extract(seven_zip, folder / "QFE.cab", folder, [key for key, _ in FILES.values()])
-        for key, digest in FILES.values():
-            verify(folder / key, digest)
-        for name, (key, _) in FILES.items():
-            (folder / key).replace(LIB_DIR / name)
+        publish(folder, LIB_DIR, FILES)
     return LIB_DIR
 
 
