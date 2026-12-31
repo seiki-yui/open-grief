@@ -241,7 +241,7 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 ### 8.1 接手与 Git
 
 - 当前开发分支 `m1/configtool`。先运行 `git status --short --branch` 和 `git log -5 --oneline`，保留本地未提交修改。2026-12-31 已将交接点 `f9a2c56` 推送至 GitHub 并核实。后续本地提交和远端差距以 Git 实际输出为准。
-- 最近源码基线 `a0e1203`。用项目 Python 依次执行 `tools/test_match_report.py`、`tools/build_configtool.py`、`tools/match_report.py --check`。预期 62 项中定位 61 项，掩码、已知引用及已识别跳转表匹配 53 项，原始字节相同 5 项。全文件仍有差异。
+- 最近源码基线 `dbf6e10`，比对器基线 `abb4592`。用项目 Python 依次执行 `tools/test_match_report.py`、`tools/build_configtool.py`、`tools/match_report.py --check`。预期 62 项中定位 61 项，掩码、已知引用及已识别跳转表匹配 55 项，原始字节相同 5 项。全文件仍有差异。
 - 只提交明确列出的工程文件，提交说明使用中文。不要提交本地归档、原版文件、构建产物、下载包或参考工程。远端推送和主干合并按用户授权执行。
 - 重要历史节点包括 `79f96aa` 的 TU2 合并、`2552842` 的 Boost beta 1 和五编译单元、`73e8c7f` 的有符号映射键、`70b57e4` 的指令级掩码、`e41e330` 的调试目录及 `44a5fc6` 的窗口和输入逻辑。
 
@@ -250,7 +250,7 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 | --- | --- |
 | `build_boost.py` | 以 `/MT /O2 /EHs /GR /GS` 原生编译 Boost（system + filesystem v3）为 `libboost_*-vc100-mt-s-1_47.lib`，输出到 `boost_1_47_0_beta1\stage\lib`，中间 `.obj` 在 `build/boost_1_47_0_beta1/` |
 | `build_configtool.py` | 提取 `.res`/`.manifest`（`rsrc.py`）→ 编译 5 个 `.cpp`（`/MT /O2 /arch:SSE2 /fp:fast /Oi /Oy- /GL /Zi /Gy /GR /EHsc /GS /W3`）→ `link /LTCG /DEBUG /INCREMENTAL:NO /MANIFEST:NO /SUBSYSTEM:WINDOWS /OPT:REF /OPT:ICF /DYNAMICBASE /NXCOMPAT /TSAWARE /MAP` → `mt.exe` 嵌入清单 → 自动调用 `compare_exe.py`。输出 `build/ConfigTool.exe`、`build/ConfigTool.map` 与 `build/ConfigTool.pdb` |
-| `match_report.py` | 从 `config/configtool_symbols.csv` 读取 track 行，使用 Capstone 5 解码并核对已知目标及紧邻函数的 x86 跳转表。`--diff 关键词` 定位差异，`--check` 逐项核验 `config/configtool_baseline.txt`。 |
+| `match_report.py` | 从 `config/configtool_symbols.csv` 读取 track 行，使用 Capstone 5 解码并核对已知目标、全局对象成员偏移及紧邻函数的 x86 跳转表，另验控件 ID 和三组 DirectInput 格式表。`--diff 关键词` 定位差异，`--check` 逐项核验 `config/configtool_baseline.txt`。 |
 | `compare_exe.py` / `peinfo.py` / `rsrc.py` | 整 EXE 对比（PE 头/Rich Header/节区/导入表）、PE 解析、资源抽取 |
 | `analyze_ghidra.py` + `tools/ghidra/` | Ghidra 无头反编译；`build/decomp/config_tool/<8位小写地址>.c` 已含指定导出区间内 399 份伪代码（`build/` 被忽略，丢失可重跑） |
 
@@ -262,32 +262,33 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 ### 8.4 ConfigTool 当前五个 LTCG 编译单元（文件归属为待验证假设）
 | TU | 源文件（本仓库） | 原版地址范围 / 特征 |
 | --- | --- | --- |
-| 1 | `FileIO.cpp/.h`（`CFileReader`、`CFileWriter`、`g_Config`、`ResetConfigDefaults`、`LoadConfigFile`、`SaveConfigFile`、全局 `std::string g_baseDirectory("")`） | `0x00401770–0x00401b80`；XCU `0x00437340..0x00437370`（3 个 boost::system 初始化 + 空串） |
-| 2 | `ConfigDialog.cpp/.h`、`InputDialog.h`、`InputEdit.h`、`CInputEdit`、`CInputDialog`、`CConfigDialog`、`WinMain` | `0x00401b80–0x00403800+`，**目前把 InputEdit/InputDialog/ConfigDialog/WinMain 编在同一个 `.cpp`**，函数顺序：`CInputEdit` → `CInputDialog` → `CConfigDialog::CConfigDialog` → `OnInitDialog` → `ResetKeyDefaults` → `OnTabChange` → `FocusNextEdit` → `OnTimer` → `OnHScroll` → `OnDefault` → `OnOK` → `OnCancel` → `OnClose` → `OnDestroy` → `WinMain` |
-| 3 | `DirectInput.cpp/.h` | 主要区间 0x00408390–0x004096xx。GetPressedPadInput 原版位于 0x00401bc0，当前暂放这里。改动时同时验证 OnTimer 的两次调用。 |
+| 1 | `ConfigDialog.cpp`、`ConfigDialog.h`、`InputDialog.h`、`InputEdit.h`、`FileIO.h` | 对话框、编辑控件、GetPressedPadInput、WinMain、键名表、控件编号和 g_baseDirectory。文件读写类的方法定义移至类内。 |
+| 2 | `FileIO.cpp` | g_Config、ResetConfigDefaults、LoadConfigFile、SaveConfigFile。后三者在原版紧邻文件读写类，当前链接位置仍需研究。 |
+| 3 | `DirectInput.cpp/.h` | 0x004082a0 起的输入对象析构、初始化、释放、设备查询和静态枚举回调。原版仅一个全局输入对象注册退出清理。类名 CDirectInput 为暂定名。 |
 | 4 | `NativeWindow.cpp/.h`（`CNativeWindow`、`CNativeDialog`） | `0x004099a0–0x0040a5xx` |
 | 5 | `FilePath.cpp/.h`（`CModulePath` 全局 `char[260]` + `InitModulePath()`；`griefsyndrome.exe` 内同构对象位于 `0x006ab5a8`） | 在 ConfigTool 中无存活函数，仅其 `<boost/filesystem.hpp>` 引用的 `path.obj` 被 `link` 自然解入，XCU `0x00437400..0x00437430` |
 
 ### 8.5 当前成绩
 
-- 原生重建 469,504 B，原版 471,040 B。入口 RVA 0xe627，原版 0xe6b7。代码段虚拟大小多 80 B，原始位置匹配率 3.56%。布局偏移仍会影响大量函数，勿据此推算完成率。
+- 原生重建 468,992 B，原版 471,040 B。入口 RVA 0xe5b7，原版 0xe6b7。代码段虚拟大小少 256 B，原始位置匹配率 3.18%。布局偏移仍会影响大量函数，勿据此推算完成率。
 - 导入函数名集合 127/127 相同，顺序仍有差异。资源 31/31 内容一致。调试目录、RSDS 和 PDB 已由原生工具生成，路径与标识仍不同。
-- Rich Header 五项计数差异，按 ProdID 列原版与重建值。131 为 3/2，170 为 154/142，171 为 66/64，147 为 15/11，1 为 157/132。
-- 62 项中还有 9 项未过。逐项结果以 `tools/match_report.py` 为准。旧表的 OnTimer 长度 624 应为 627，主对话框 OnInitDialog 长度 1586 应为 1594。详见 [研究记录](docs/research/configtool.md)。
+- Rich Header 九项中五项计数一致，ProdID 131 已从 2 恢复为 3。其余四项按原版/重建列出，171 为 66/64，170 为 154/142，147 为 15/11，1 为 157/132。
+- 三张 DirectInput 表的 311 项共 4,976 B 与原版同址相同。鼠标初始化方法为依据格式表及释放路径作出的假设，配置工具不调用它。
+- 62 项中还有 7 项未过。逐项结果以 `tools/match_report.py` 为准。旧表的 OnTimer 长度 624 应为 627，主对话框 OnInitDialog 长度 1586 应为 1594。详见 [研究记录](docs/research/configtool.md)。
 
 ### 8.6 早期失败实验（只适用于当时的源码和参数组合）
 1. `FileIO.cpp` 中调用 `boost::filesystem::exists` 等：误拉 `operations.obj`（含 `CreateHardLinkW`）；`LoadConfigFile` 里放 `static ... = path::codecvt()` 会污染 70B。当前采用 TU5 的 `InitModulePath()`，原始文件归属仍待复核。
 2. `CheckPadInput` 的 `case 0x20C..0x20F` 改成共用尾 `return 0;` 或用「`!= 0xFFFF && ...`」复合条件：对齐率变差（`83.38%` 反而降到 `82.27%`），旧实验数据仅供对照。现已通过各分支独立返回及分层判断 POV 方向解决。
-3. `GetPressedPadInput` 改为正向 `if (padIndex>=0 && ...)` 单出口，或搬到 `ConfigDialog.cpp`：被内联进 `OnTimer` 并使其 `.text` 增大，已回退。
+3. `GetPressedPadInput` 改为正向 `if (padIndex>=0 && ...)` 单出口，或搬到 `ConfigDialog.cpp`：被内联进 `OnTimer` 并使其 `.text` 增大。第三轮改用统一输入对象后，移回 `ConfigDialog.cpp` 已保住 OnTimer 的两次调用。
 4. `CNativeWindow::WindowProc` 开头 `&&` 链、`switch`、嵌套 `if` 三种写法均为 363 B（原版 372 B）。现已合并三种失焦条件及默认处理出口，372 B 通过检查。
-5. `ReleaseDirectInput` 把 `g_padStates` 元素包成带析构 / 带 `operator=` 的 `JoyStateWrapper`：均未产生原版 `rep movsd`，已回退。
-6. `EnumJoyCallback` 中 `DWORD numButtons = caps.dwButtons;` 局部变量：变差。
+5. `ReleaseDirectInput` 把 `g_padStates` 元素包成带析构 / 带 `operator=` 的 `JoyStateWrapper`：均未产生原版 `rep movsd`，已回退。第三轮将释放操作还原为统一输入对象的成员方法后已通过。
+6. `EnumJoyCallback` 中 `DWORD numButtons = caps.dwButtons;` 局部变量使对齐率下降。第三轮修正枚举失败分支后已通过。
 7. 旧版按字节扫描 E8/E9 会误掩码，已改用指令解码并增加回归测试。
 8. 编译参数 A/B（`/Ob1`、`/Ox`、去 `/Oy-`）未见提升。
 
 ### 8.7 剩余工作
 
-1. 重点复核 CInputDialog 析构的参数传递及两处标量删除析构，继续分析 map 插入及 DirectInput 的内联关系。OnTimer、WindowProc、CNativeWindow::OnMessage、CheckPadInput 均已通过，保留全部 53 项匹配。
+1. 重点复核 CInputDialog 析构的参数传递及两处标量删除析构，继续分析 map 插入及 DirectInput 的内联关系。OnTimer、WindowProc、CNativeWindow::OnMessage、CheckPadInput 均已通过，ReleaseDirectInput 和 EnumJoyCallback 也已通过。保留全部 55 项匹配及数据检查。
 2. 继续核对 .text、.rdata、.data、.reloc 的自然布局及库对象顺序。按 [逐字节一致计划](docs/逐字节一致计划.md) 保留原生构建产物，只允许在副本上对齐非确定性元数据和相关校验信息。
 3. 完成全文件逐字节验证后，再按项目工作流合入 master、打标签 `v0.1-configtool` 并进入 Milestone 2。
 
