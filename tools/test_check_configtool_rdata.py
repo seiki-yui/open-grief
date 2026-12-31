@@ -1,0 +1,114 @@
+"""只读节的正反例。样本均在内存中建立，不需要原件。"""
+
+from contextlib import redirect_stdout
+import io
+import struct
+import unittest
+
+from check_configtool_rdata import (
+    check_handlers, check_rdata, check_targets, gaps, handlers, throw_tables, xdata,
+)
+from check_configtool_runtime import AddressPairs
+from test_check_ltcg import image, pointer
+
+
+def sample(first, second):
+    img = image()
+    img.pe.update(timestamp=1234, dds={
+        "Debug": (0x200, 28), "LoadConfig": (0x240, 64),
+        "Import": (0x2d0, 20), "BaseReloc": (0x3c0, 12),
+    })
+    struct.pack_into("<7I", img.data, 0x200, 0, 1234, 0, 2, 28, 0x220, 0x220)
+    img.data[0x220:0x224] = b"RSDS"
+    struct.pack_into("<II", img.data, 0x280, 0x290, 2)
+    struct.pack_into("<II", img.data, 0x290, *sorted((first, second)))
+    pointer(img, 0x23c, first)
+    pointer(img, 0x2ac, second)
+    struct.pack_into("<IIHH", img.data, 0x3c0, 0, 12, 0x323c, 0x32ac)
+    return img
+
+
+class ReadonlyTests(unittest.TestCase):
+    def setUp(self):
+        self.old, self.new = sample(0x120, 0x150), sample(0x180, 0x130)
+        self.ranges = {0x180: 0x120, 0x130: 0x150}
+        self.pairs = AddressPairs()
+        for x, y in self.ranges.items():
+            self.pairs.add(x, y)
+
+    def compare(self):
+        with redirect_stdout(io.StringIO()):
+            check_rdata(self.old, self.new, self.pairs, self.ranges, [])
+
+    def test_moved_handlers_and_metadata(self):
+        self.new.pe["timestamp"] = 4567
+        struct.pack_into("<I", self.new.data, 0x204, 4567)
+        self.new.data[0x224:0x238] = bytes(range(20))
+        self.compare()
+
+    def test_timestamp_and_fixed_bytes(self):
+        for offset in (0x204, 0x220, 0x238, 0x268, 0x29f, 0x2b0, 0x2ff):
+            with self.subTest(offset=offset), self.assertRaises(ValueError):
+                self.new.data[offset] ^= 1
+                self.compare()
+            self.new.data[offset] ^= 1
+
+    def test_handler_set_order_and_duplicate(self):
+        for entries in ((0x180, 0x130), (0x130, 0x130)):
+            struct.pack_into("<II", self.new.data, 0x290, *entries)
+            with self.assertRaisesRegex(ValueError, "严格升序"):
+                handlers(self.new, 0x290, 2)
+        struct.pack_into("<II", self.new.data, 0x290, 0x130, 0x170)
+        with self.assertRaisesRegex(ValueError, "处理器"):
+            check_handlers(self.old, self.new, self.pairs, 0x290, 2)
+
+    def test_targets_and_relocation_positions(self):
+        pointer(self.new, 0x23c, 0x130)
+        with self.assertRaisesRegex(ValueError, "对应冲突"):
+            self.compare()
+        pointer(self.new, 0x23c, 0x180)
+        struct.pack_into("<H", self.new.data, 0x3ca, 0x32a8)
+        with self.assertRaisesRegex(ValueError, "重定位位置"):
+            self.compare()
+
+    def test_no_overlapping_or_partial_coverage(self):
+        self.assertEqual(list(gaps([(2, 4), (2, 4), (9, 1)], 1, 12)), [(1, 1), (6, 3), (10, 2)])
+        for spans in ([(2, 4), (3, 3)], [(1, 1)], [(7, 3)], [(4, 0)]):
+            with self.assertRaises(ValueError):
+                list(gaps(spans, 2, 9))
+
+    def test_throw_types_can_move_and_be_shared(self):
+        for img, types in ((self.old, (0x240, 0x25c)), (self.new, (0x25c, 0x240))):
+            pointer(img, 0x20c, 0x210)
+            struct.pack_into("<I", img.data, 0x210, 3)
+            for i, target in enumerate((*types, types[0])):
+                pointer(img, 0x214 + i * 4, target)
+        symbols = [(0x200, "__TI3?AVx@@")]
+        with self.assertRaisesRegex(ValueError, "代码引用"):
+            xdata(self.old, self.new, self.pairs, symbols, 0x200, 0x280)
+        self.pairs.add(0x200, 0x200)
+        records, f, t = xdata(self.old, self.new, self.pairs, symbols, 0x200, 0x280)
+        self.assertEqual((f, t), (0, 1))
+        self.assertEqual(self.pairs.forward[0x240], 0x25c)
+        self.assertEqual(sum(size for (_, size), _ in records), 0x80)
+        with self.assertRaisesRegex(ValueError, "类型数"):
+            throw_tables(self.new, 0x200, 4)
+
+    def test_unexplained_targets_rejected(self):
+        self.pairs.add(0x450, 0x460)
+        check_targets(self.pairs, (0x100, 0x200), self.ranges, [], (0x400, 0x500))
+        for x, y in ((0x230, 0x270), (0x490, 0x350)):
+            pairs = AddressPairs()
+            pairs.add(x, y)
+            with self.assertRaisesRegex(ValueError, "对应记录"):
+                check_targets(pairs, (0x100, 0x200), self.ranges, [], (0x400, 0x500))
+
+    def test_same_address_cannot_hide_changed_throw_reference(self):
+        records = [((0x210, 28), (0x240, 28)), ((0x240, 28), (0x210, 28))]
+        self.pairs.add(0x214, 0x214)
+        with self.assertRaisesRegex(ValueError, "偏移不同"):
+            check_targets(self.pairs, (0x100, 0x200), self.ranges, records, (0x400, 0x500))
+
+
+if __name__ == "__main__":
+    unittest.main()

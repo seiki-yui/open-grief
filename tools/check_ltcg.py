@@ -221,7 +221,7 @@ def check_references(original, built, old, new, mapping, symbols, locals_, liter
     return count, len(forward)
 
 
-def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False, *, full_text=False):
+def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False, *, full_text=False, rdata=False):
     original = Image.load(mr.ORIG_EXE)
     built = Image.load(exe)
     functions = list(mr.load_targets("track")) + list(mr.load_targets("ltcg"))
@@ -274,9 +274,12 @@ def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False, *, full_text=
         print(f"数据校验失败，{error}")
     if passed != len(old) or errors:
         return False
-    if full_text:
+    if full_text or rdata:
         from check_configtool_runtime import check_runtime
-        check_runtime(original, built, old, new, mapping, syms, anchor, rtti, detail)
+        pairs, ranges = check_runtime(original, built, old, new, mapping, syms, anchor, rtti, detail)
+        if rdata:
+            from check_configtool_rdata import check_rdata
+            check_rdata(original, built, pairs, ranges, mr.parse_map(map_path, ("0002",)))
     return True
 
 
@@ -285,9 +288,11 @@ def main():
     parser.add_argument("--detail", action="store_true", help="显示全部代码块及两侧地址")
     parser.add_argument("--full-text", action="store_true",
                         help="追加核对余下全部 MAP 区间、地址引用、异常表及区间间隙")
+    parser.add_argument("--rdata", action="store_true",
+                        help="包含 --full-text，再核对整个只读节。需使用 --original-boost-path 构建")
     args = parser.parse_args()
     try:
-        return 0 if compare(detail=args.detail, full_text=args.full_text) else 1
+        return 0 if compare(detail=args.detail, full_text=args.full_text, rdata=args.rdata) else 1
     except (OSError, ValueError, struct.error) as error:
         print(f"LTCG 检查失败，{error}")
         return 1

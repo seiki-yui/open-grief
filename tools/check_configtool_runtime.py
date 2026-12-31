@@ -302,3 +302,4 @@ def check_runtime(original, built, old, new, mapping, symbols, anchor, rtti, det
           f"全区已识别虚表槽位 {slots} 个")
     print(f"余下区间间隙共 {len(raw) - size:,} / {text_end - mapping[anchor] - size:,} B，"
           "均为 CC。此检查允许地址和排列变化，全文件验收仍需逐字节比较。")
+    return pairs, ranges
