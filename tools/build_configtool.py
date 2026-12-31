@@ -101,7 +101,7 @@ def main() -> int:
             "/GL",
             "/Gy",
             "/GR",
-            "/EHs",
+            "/EHsc",
             "/GS",
             "/W3",
             "/DWIN32",

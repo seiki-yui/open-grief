@@ -107,6 +107,42 @@ def va_to_bytes(data: bytes, pe_info: dict, va: int, length: int) -> bytes:
     return b""
 
 
+def strip_trailing_jumptable(code: bytes, base_va: int, img_base: int, relocs: set[int]) -> bytes:
+    """剥离紧跟在函数尾部的 switch 跳转表及紧邻对齐填充字节。"""
+    n = len(code)
+    if n < 16 or (n % 4) != 0:
+        # 尾部可能不足 4 字节对齐，先尝试找末尾 4 字节对齐处
+        aligned_end = n - (n % 4)
+    else:
+        aligned_end = n
+    base_rva = base_va - img_base
+    pos = aligned_end
+    count = 0
+    while pos >= 4:
+        off = pos - 4
+        rva = base_rva + off
+        if rva not in relocs:
+            break
+        target = struct.unpack_from("<I", code, off)[0]
+        if not (base_va <= target < base_va + n):
+            break
+        count += 1
+        pos = off
+    if count >= 4:
+        code = code[:pos]
+        # 剥离紧邻跳转表前的常见对齐填充（如 8d 49 00 / 8b ff / 66 90 / 90 / cc）
+        while True:
+            if code.endswith(b"\x8d\x49\x00"):
+                code = code[:-3]
+            elif code.endswith(b"\x8b\xff") or code.endswith(b"\x66\x90"):
+                code = code[:-2]
+            elif code.endswith(b"\x90") or code.endswith(b"\xcc"):
+                code = code[:-1]
+            else:
+                break
+    return code
+
+
 def mask_func(code: bytes, base_va: int, img_base: int, relocs: set[int]) -> list[int | None]:
     """将重定位地址字节以及 E8/E9 相对跳转的目标偏移掩码为 None。"""
     masked: list[int | None] = list(code)
@@ -180,6 +216,7 @@ def main() -> int:
             else b_pe["image_base"] + b_pe["sections"][0]["va"] + b_pe["sections"][0]["vsz"]
         )
         b_raw = va_to_bytes(built_data, b_pe, b_va, max(0, b_end - b_va)).rstrip(b"\xCC")
+        b_raw = strip_trailing_jumptable(b_raw, b_va, b_pe["image_base"], b_rel)
         o_raw = va_to_bytes(orig_data, o_pe, o_va, o_len)
 
         om = mask_func(o_raw, o_va, o_pe["image_base"], o_rel)
