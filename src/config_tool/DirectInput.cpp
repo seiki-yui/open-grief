@@ -13,7 +13,7 @@ namespace
     unsigned char g_keyState[256];
     int g_padCount = 0;
     std::vector<DIJOYSTATE> g_padStates;
-    std::vector<int> g_padReserved;
+    std::vector<DWORD> g_padButtons;
 
     BOOL CALLBACK EnumAxesCallback(const DIDEVICEOBJECTINSTANCEA* pdidoi, VOID* /*pContext*/)
     {
@@ -48,6 +48,7 @@ namespace
         DIDEVCAPS caps;
         caps.dwSize = sizeof(DIDEVCAPS);
         pDev->GetCapabilities(&caps);
+        g_padButtons.push_back(caps.dwButtons);
         pDev->EnumObjects(EnumAxesCallback, NULL, DIDFT_AXIS);
 
         DIDEVICEINSTANCEA info;
@@ -142,7 +143,7 @@ void EnumGamepads()
     DIJOYSTATE empty;
     memset(&empty, 0, sizeof(empty));
     g_padStates.clear();
-    g_padStates.resize(g_padCount, empty);
+    g_padStates.insert(g_padStates.begin(), g_padCount, empty);
 }
 
 void ReleaseDirectInput()
@@ -170,7 +171,7 @@ void ReleaseDirectInput()
     }
     g_padDevices.clear();
     g_padStates.clear();
-    g_padReserved.clear();
+    g_padButtons.clear();
     if (g_pDI != NULL)
     {
         g_pDI->Release();

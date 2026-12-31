@@ -40,7 +40,7 @@ TARGET_FUNCS = [
     (0x00401AA0, 219, "SaveConfigFile", r"SaveConfigFile@@YA_NXZ"),
     (0x00401BC0, 106, "GetPressedPadInput", r"GetPressedPadInput@@YAHH@Z"),
     (0x00401C30, 260, "CInputEdit::CInputEdit", r"\?\?0CInputEdit@@QAE@XZ"),
-    (0x00401DD0, 366, "CInputEdit::OnPaint", r"OnPaint@CInputEdit@@"),
+    (0x00401DD0, 369, "CInputEdit::OnPaint", r"OnPaint@CInputEdit@@"),
     (0x00402480, 133, "CInputDialog::OnMessage", r"OnMessage@CInputDialog@@"),
     (0x004026A0, 1586, "CConfigDialog::OnInitDialog", r"OnInitDialog@CConfigDialog@@"),
     (0x00402CE0, 226, "CConfigDialog::ResetKeyDefaults", r"ResetKeyDefaults@CConfigDialog@@"),

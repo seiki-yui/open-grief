@@ -218,20 +218,26 @@ bool CInputEdit::OnPaint(WPARAM /*wParam*/, LPARAM /*lParam*/)
         RECT rc;
         GetClientRect(m_hWnd, &rc);
         HWND hWnd = m_hWnd;
-        HBRUSH hbr = (GetFocus() == hWnd) ? m_hBrushFocus : m_hBrushNormal;
-        FillRect(hdc, &rc, hbr);
+        if (GetFocus() == hWnd)
+        {
+            FillRect(hdc, &rc, m_hBrushFocus);
+        }
+        else
+        {
+            FillRect(hdc, &rc, m_hBrushNormal);
+        }
 
         const char* text = "#D/K";
         if (m_devType < 0)
         {
-            for (int i = 0; i < 111; ++i)
+            for (unsigned int i = 0; i < 111; ++i)
             {
                 if (g_KeyNameTable[i].code == m_value) text = g_KeyNameTable[i].name;
             }
         }
         else
         {
-            for (int i = 0; i < 50; ++i)
+            for (unsigned int i = 0; i < 50; ++i)
             {
                 if (g_PadNameTable[i].code == m_value) text = g_PadNameTable[i].name;
             }
