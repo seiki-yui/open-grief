@@ -39,7 +39,7 @@ inline bool LoadConfigFile()
         CFileReader reader;
         if (reader.Open("config.dat"))
         {
-            DWORD size = 0;
+            int size = 0;
             if (!reader.ReadData(&size, sizeof(size)))
             {
                 return false;
@@ -59,7 +59,7 @@ inline bool SaveConfigFile()
     CFileWriter writer;
     if (writer.Open("config.dat"))
     {
-        DWORD size = sizeof(g_Config);
+        int size = sizeof(g_Config);
         if (!writer.WriteData(&size, sizeof(size)))
         {
             return false;

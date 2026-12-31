@@ -21,7 +21,12 @@ public:
     // 支持直接传入回调，也可由下面的模板绑定成员函数。
     void RegisterCommand(WORD id, MsgHandler fn)
     {
-        m_cmdHandlers[MAKEWPARAM(id, 0)] = fn;
+        RegisterCommand(id, 0, fn);
+    }
+
+    void RegisterCommand(WORD id, WORD code, MsgHandler fn)
+    {
+        m_cmdHandlers[MAKEWPARAM(id, code)] = fn;
     }
 
     void RegisterNotify(WORD id, UINT code, NotifyHandler fn)
@@ -41,10 +46,16 @@ public:
     template <class T>
     bool RegisterCommand(WORD id, bool (T::*fn)(WPARAM, LPARAM), T* obj)
     {
+        return RegisterCommand(id, 0, fn, obj);
+    }
+
+    template <class T>
+    bool RegisterCommand(WORD id, WORD code, bool (T::*fn)(WPARAM, LPARAM), T* obj)
+    {
         T* p = obj == NULL ? NULL : dynamic_cast<T*>(this);
         if (p == NULL) return false;
         // WM_COMMAND 以完整的 wParam 为键，按钮点击的通知码为零。
-        m_cmdHandlers[MAKEWPARAM(id, 0)] = std::tr1::bind(fn, p, std::tr1::placeholders::_1, std::tr1::placeholders::_2);
+        m_cmdHandlers[MAKEWPARAM(id, code)] = std::tr1::bind(fn, p, std::tr1::placeholders::_1, std::tr1::placeholders::_2);
         return true;
     }
 

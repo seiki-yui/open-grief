@@ -46,7 +46,7 @@ private:
     unsigned char m_keyState[256];  // +0x30
     int m_padCount;                // +0x130
     std::vector<DIJOYSTATE> m_padStates;
-    std::vector<int> m_padButtons;
+    std::vector<unsigned int> m_padButtons;
     DIMOUSESTATE2 m_mouseState;   // +0x154
 };
 

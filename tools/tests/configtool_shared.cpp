@@ -52,6 +52,7 @@ static bool TestPaths()
 }
 
 static int commandCalls;
+static int doubleClickCalls;
 static int notifyCalls;
 
 static bool OnCommand(WPARAM wParam, LPARAM lParam)
@@ -59,6 +60,33 @@ static bool OnCommand(WPARAM wParam, LPARAM lParam)
     ++commandCalls;
     return wParam == MAKEWPARAM(42, BN_CLICKED) && lParam == 123;
 }
+
+static bool OnDoubleClick(WPARAM wParam, LPARAM lParam)
+{
+    ++doubleClickCalls;
+    return wParam == MAKEWPARAM(42, BN_DOUBLECLICKED) && lParam == 456;
+}
+
+class TestCommandWindow : public CNativeWindow
+{
+public:
+    TestCommandWindow() : clicks(0), doubleClicks(0) {}
+
+    bool OnClick(WPARAM wParam, LPARAM lParam)
+    {
+        ++clicks;
+        return wParam == MAKEWPARAM(43, BN_CLICKED) && lParam == 123;
+    }
+
+    bool OnDoubleClick(WPARAM wParam, LPARAM lParam)
+    {
+        ++doubleClicks;
+        return wParam == MAKEWPARAM(43, BN_DOUBLECLICKED) && lParam == 456;
+    }
+
+    int clicks;
+    int doubleClicks;
+};
 
 static bool OnNotify(NMHDR* header)
 {
@@ -68,7 +96,7 @@ static bool OnNotify(NMHDR* header)
 
 static bool TestDispatch(HINSTANCE instance, const char* className, HWND first)
 {
-    CNativeWindow window;
+    TestCommandWindow window;
     CHECK(window.Create(instance, className, "dispatch", WS_OVERLAPPEDWINDOW, 320, 240, SW_HIDE));
     HWND handle = window.GetHandle();
     window.RegisterCommand(42, OnCommand);
@@ -78,6 +106,18 @@ static bool TestDispatch(HINSTANCE instance, const char* className, HWND first)
     CHECK(!window.OnMessage(handle, WM_COMMAND, MAKEWPARAM(42, BN_DOUBLECLICKED), 123, &result));
     CHECK(!window.OnMessage(handle, WM_COMMAND, MAKEWPARAM(43, BN_CLICKED), 123, &result));
     CHECK(commandCalls == 1);
+
+    // 相同控件的不同通知应共存。普通回调和成员函数都要保留完整的 wParam。
+    window.RegisterCommand(42, BN_DOUBLECLICKED, OnDoubleClick);
+    CHECK(window.OnMessage(handle, WM_COMMAND, MAKEWPARAM(42, BN_DOUBLECLICKED), 456, &result));
+    CHECK(!window.OnMessage(handle, WM_COMMAND, MAKEWPARAM(42, BN_SETFOCUS), 123, &result));
+    CHECK(commandCalls == 1 && doubleClickCalls == 1);
+    CHECK(window.RegisterCommand(43, &TestCommandWindow::OnClick, &window));
+    CHECK(window.RegisterCommand(43, BN_DOUBLECLICKED, &TestCommandWindow::OnDoubleClick, &window));
+    CHECK(window.OnMessage(handle, WM_COMMAND, MAKEWPARAM(43, BN_CLICKED), 123, &result));
+    CHECK(window.OnMessage(handle, WM_COMMAND, MAKEWPARAM(43, BN_DOUBLECLICKED), 456, &result));
+    CHECK(!window.OnMessage(handle, WM_COMMAND, MAKEWPARAM(43, BN_SETFOCUS), 123, &result));
+    CHECK(window.clicks == 1 && window.doubleClicks == 1);
 
     NMHDR header = { handle, 42, 7 };
     LPARAM data = reinterpret_cast<LPARAM>(&header);
@@ -105,7 +145,8 @@ static bool TestDispatch(HINSTANCE instance, const char* className, HWND first)
     CHECK(commandCalls == 2);
     CNativeWindow::AddWindow(handle, &window);
     SendMessageA(handle, WM_COMMAND, MAKEWPARAM(42, BN_CLICKED), 123);
-    CHECK(commandCalls == 3);
+    CHECK(commandCalls == 3 && doubleClickCalls == 1);
+    CHECK(window.clicks == 1 && window.doubleClicks == 1);
     return true;
 }
 
