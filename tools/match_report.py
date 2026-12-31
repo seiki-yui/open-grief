@@ -4,12 +4,14 @@
 原理：
 - 读取 build/ConfigTool.map 获取重建 EXE 中各函数符号与 VA；
 - 读取原版与重建 EXE 的 .reloc 表，将指令中的绝对地址重定位字节与 E8/E9 相对跳转偏移掩码为通配；
-- 按最长公共前缀 / 同位置字节计算每个关键函数的掩码匹配率，精准定位差异点。
+- 同时输出同位置掩码匹配率与 difflib 对齐相似度，支持 --diff <关键字> 打印首个差异与字节流。
 
 用法：
     python tools/match_report.py
+    python tools/match_report.py --diff OnPaint
 """
 
+import difflib
 import os
 import re
 import struct
@@ -26,11 +28,17 @@ BUILT_MAP = os.path.join(ROOT, "build", "ConfigTool.map")
 TARGET_FUNCS = [
     (0x00401770, 60, "CFileReader::Open(const char*)", r"Open@CFileReader@@UAE_NPBD@Z"),
     (0x004017B0, 37, "CFileReader::Read", r"Read@CFileReader@@UAE_NPAXK@Z"),
+    (0x004017E0, 4, "CFileReader::GetReadBytes", r"GetReadBytes@CFileReader@@UBEKXZ"),
+    (0x004017F0, 13, "CFileReader::GetFileSize", r"GetFileSize@CFileReader@@UBEKXZ"),
     (0x00401850, 63, "CFileWriter::Open(const char*)", r"Open@CFileWriter@@UAE_NPBD@Z"),
+    (0x00401890, 26, "CFileReader/Writer::Open(string)", r"Open@CFileReader@@UAE_NABV"),
+    (0x004018B0, 26, "CFileReader/Writer::Close", r"Close@CFileReader@@UAEXXZ"),
     (0x004018D0, 37, "CFileWriter::Write", r"Write@CFileWriter@@UAE_NPBXK@Z"),
+    (0x00401900, 27, "CFileReader/Writer::Seek", r"Seek@CFileReader@@UAEXJK@Z"),
     (0x00401950, 95, "ResetConfigDefaults", r"ResetConfigDefaults@@YAXXZ"),
     (0x004019B0, 237, "LoadConfigFile", r"LoadConfigFile@@YA_NXZ"),
     (0x00401AA0, 219, "SaveConfigFile", r"SaveConfigFile@@YA_NXZ"),
+    (0x00401BC0, 106, "GetPressedPadInput", r"GetPressedPadInput@@YAHH@Z"),
     (0x00401C30, 260, "CInputEdit::CInputEdit", r"\?\?0CInputEdit@@QAE@XZ"),
     (0x00401DD0, 366, "CInputEdit::OnPaint", r"OnPaint@CInputEdit@@"),
     (0x00402480, 133, "CInputDialog::OnMessage", r"OnMessage@CInputDialog@@"),
@@ -42,7 +50,18 @@ TARGET_FUNCS = [
     (0x00403180, 170, "CConfigDialog::OnHScroll", r"OnHScroll@CConfigDialog@@"),
     (0x00403230, 218, "CConfigDialog::OnDefault", r"OnDefault@CConfigDialog@@"),
     (0x00403310, 512, "CConfigDialog::OnOK", r"OnOK@CConfigDialog@@"),
+    (0x00403510, 21, "CConfigDialog::OnCancel", r"OnCancel@CConfigDialog@@"),
+    (0x00403530, 54, "CConfigDialog::OnClose", r"OnClose@CConfigDialog@@"),
+    (0x00403570, 21, "CConfigDialog::OnDestroy", r"OnDestroy@CConfigDialog@@"),
     (0x00403610, 428, "WinMain", r"_WinMain@16"),
+    (0x00408390, 142, "InitDirectInput", r"InitDirectInput@@YA_NPAUHWND__@@PAUHINSTANCE__@@@Z"),
+    (0x00408420, 331, "ReleaseDirectInput", r"ReleaseDirectInput@@YAXXZ"),
+    (0x00408570, 188, "InitKeyboard", r"InitKeyboard@@YA_NXZ"),
+    (0x00408630, 116, "UpdateGamepads", r"UpdateGamepads@@YAXXZ"),
+    (0x00408720, 361, "IsPadInputPressed", r"IsPadInputPressed@@YA_NHH@Z"),
+    (0x004099A0, 331, "CNativeDialog::DialogProc", r"DialogProc@CNativeDialog@@"),
+    (0x00409F90, 372, "CNativeWindow::WindowProc", r"WindowProc@CNativeWindow@@"),
+    (0x0040A120, 224, "CNativeWindow::OnMessage", r"OnMessage@CNativeWindow@@"),
     (0x0040CBE0, 94, "windows_file_codecvt::do_in", r"do_in@windows_file_codecvt@@"),
     (0x0040CC40, 98, "windows_file_codecvt::do_out", r"do_out@windows_file_codecvt@@"),
     (0x0040D850, 375, "generic_error_category::message", r"message@generic_error_category@"),
@@ -55,7 +74,10 @@ def parse_reloc_rvas(data: bytes, pe_info: dict) -> set[int]:
     rva, size = pe_info["dds"]["BaseReloc"]
     if not rva or not size:
         return set()
-    reloc_sec = next((s for s in pe_info["sections"] if s["va"] <= rva < s["va"] + max(s["vsz"], s["rsz"])), None)
+    reloc_sec = next(
+        (s for s in pe_info["sections"] if s["va"] <= rva < s["va"] + max(s["vsz"], s["rsz"])),
+        None,
+    )
     if not reloc_sec:
         return set()
     off = reloc_sec["rptr"] + (rva - reloc_sec["va"])
@@ -116,10 +138,18 @@ def parse_map(map_path: str) -> list[tuple[int, str]]:
     return syms
 
 
+def fmt_masked(seq: list[int | None]) -> str:
+    return " ".join("??" if b is None else f"{b:02x}" for b in seq)
+
+
 def main() -> int:
     if not (os.path.exists(ORIG_EXE) and os.path.exists(BUILT_EXE) and os.path.exists(BUILT_MAP)):
         print("错误: 缺少原版 EXE、build/ConfigTool.exe 或 build/ConfigTool.map")
         return 1
+
+    diff_filter = None
+    if len(sys.argv) >= 3 and sys.argv[1] == "--diff":
+        diff_filter = sys.argv[2].lower()
 
     orig_data = open(ORIG_EXE, "rb").read()
     built_data = open(BUILT_EXE, "rb").read()
@@ -129,30 +159,61 @@ def main() -> int:
     b_rel = parse_reloc_rvas(built_data, b_pe)
     syms = parse_map(BUILT_MAP)
 
-    print(f"{'函数名称':36s} {'原版B':>5s} {'重建B':>5s} {'掩码匹配':>8s}  {'状态/说明'}")
-    print("-" * 82)
+    exact_cnt = 0
+    found_cnt = 0
+    print(f"{'函数名称':36s} {'原版B':>5s} {'重建B':>5s} {'同位率':>7s} {'对齐率':>7s}  {'状态/说明'}")
+    print("-" * 92)
     for o_va, o_len, label, sym_re in TARGET_FUNCS:
+        if diff_filter and diff_filter not in label.lower():
+            continue
         rx = re.compile(sym_re)
         idx = next((i for i, (_, nm) in enumerate(syms) if rx.search(nm)), None)
         if idx is None:
-            print(f"{label:36s} {o_len:5d} {'-':>5s} {'-':>8s}  [未找到/被内联或裁剪]")
+            print(f"{label:36s} {o_len:5d} {'-':>5s} {'-':>7s} {'-':>7s}  [未找到/被内联或折叠]")
             continue
+        found_cnt += 1
         b_va = syms[idx][0]
-        # 计算重建函数长度（到下一个符号为止，去掉末尾 0xCC 对齐填充）
-        b_end = syms[idx + 1][0] if idx + 1 < len(syms) else b_pe["image_base"] + b_pe["sections"][0]["va"] + b_pe["sections"][0]["vsz"]
-        b_raw = va_to_bytes(built_data, b_pe, b_va, max(0, b_end - b_va))
-        b_raw_trim = b_raw.rstrip(b"\xCC")
+        b_end = (
+            syms[idx + 1][0]
+            if idx + 1 < len(syms)
+            else b_pe["image_base"] + b_pe["sections"][0]["va"] + b_pe["sections"][0]["vsz"]
+        )
+        b_raw = va_to_bytes(built_data, b_pe, b_va, max(0, b_end - b_va)).rstrip(b"\xCC")
         o_raw = va_to_bytes(orig_data, o_pe, o_va, o_len)
 
         om = mask_func(o_raw, o_va, o_pe["image_base"], o_rel)
-        bm = mask_func(b_raw_trim, b_va, b_pe["image_base"], b_rel)
+        bm = mask_func(b_raw, b_va, b_pe["image_base"], b_rel)
 
         common = min(len(om), len(bm))
         same = sum(1 for i in range(common) if om[i] is None or bm[i] is None or om[i] == bm[i])
         denom = max(len(om), len(bm), 1)
-        pct = same * 100.0 / denom
-        tag = "EXACT!" if (len(om) == len(bm) and same == len(om)) else f"b_va=0x{b_va:08x}"
-        print(f"{label:36s} {len(om):5d} {len(bm):5d} {pct:7.2f}%  {tag}")
+        pos_pct = same * 100.0 / denom
+
+        # 将掩码统一转成可哈希 token 计算序列对齐率
+        ot = [-1 if x is None else x for x in om]
+        bt = [-1 if x is None else x for x in bm]
+        align_pct = difflib.SequenceMatcher(None, ot, bt).ratio() * 100.0
+
+        is_exact = len(om) == len(bm) and same == len(om)
+        if is_exact:
+            exact_cnt += 1
+        tag = "EXACT!" if is_exact else f"b_va=0x{b_va:08x}"
+        print(f"{label:36s} {len(om):5d} {len(bm):5d} {pos_pct:6.2f}% {align_pct:6.2f}%  {tag}")
+
+        if diff_filter:
+            first_diff = next(
+                (i for i in range(common) if om[i] is not None and bm[i] is not None and om[i] != bm[i]),
+                common if len(om) != len(bm) else None,
+            )
+            print(f"  首个差异偏移: {f'+0x{first_diff:x} ({first_diff})' if first_diff is not None else '无'}")
+            lo = max(0, (first_diff or 0) - 16)
+            hi = min(len(om), (first_diff or 0) + 48)
+            hi_b = min(len(bm), (first_diff or 0) + 48)
+            print(f"  ORIG  [0x{lo:x}..]: {fmt_masked(om[lo:hi])}")
+            print(f"  BUILT [0x{lo:x}..]: {fmt_masked(bm[lo:hi_b])}")
+
+    print("-" * 92)
+    print(f"统计: 目标 {len(TARGET_FUNCS)} 项 | 已定位 {found_cnt} 项 | 100% 掩码完全匹配 {exact_cnt} 项")
     return 0
 
 

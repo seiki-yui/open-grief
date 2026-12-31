@@ -62,10 +62,19 @@ def main() -> int:
         return r.returncode
 
     src_dir = os.path.join(ROOT, tcfg["src_dir"])
-    sources = sorted(glob.glob(os.path.join(src_dir, "*.cpp")))
-    if not sources:
-        print(f"错误: {src_dir} 下没有找到 .cpp 源文件")
-        return 1
+    # 按原版 .text 顺序显式排列 5 个 LTCG 编译单元
+    ordered_names = [
+        "FileIO.cpp",
+        "InputEdit.cpp",
+        "ConfigDialog.cpp",
+        "DirectInput.cpp",
+        "NativeWindow.cpp",
+    ]
+    sources = [os.path.join(src_dir, n) for n in ordered_names]
+    for s in sources:
+        if not os.path.exists(s):
+            print(f"错误: 缺少源文件 {s}")
+            return 1
 
     cl = os.path.join(tc["msvc_bin"], "cl.exe")
     link = os.path.join(tc["msvc_bin"], "link.exe")
@@ -85,7 +94,10 @@ def main() -> int:
             "/c",
             "/MT",
             "/O2",
+            "/Oi",
+            "/Oy-",
             "/GL",
+            "/Gy",
             "/GR",
             "/EHsc",
             "/GS",

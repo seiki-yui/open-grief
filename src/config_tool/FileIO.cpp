@@ -125,8 +125,9 @@ void ResetConfigDefaults()
 bool LoadConfigFile()
 {
     ResetConfigDefaults();
-    boost::filesystem::path cfgPath("config.dat");
-    if (GetFileAttributesA(cfgPath.string().c_str()) == INVALID_FILE_ATTRIBUTES)
+    static const boost::filesystem::path::codecvt_type& s_pathCodecvt = boost::filesystem::path::codecvt();
+    (void)s_pathCodecvt;
+    if (GetFileAttributesA("config.dat") == INVALID_FILE_ATTRIBUTES)
     {
         return false;
     }
