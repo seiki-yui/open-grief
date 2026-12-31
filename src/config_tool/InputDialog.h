@@ -18,7 +18,10 @@ public:
     virtual bool OnMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT* result);
 
     CInputEdit& GetEdit(int index) { return m_edits[index]; }
-    CInputEdit* FindEditByHwnd(HWND hWnd);
+    int GetSelectedGamepad(HWND edit);
+
+    typedef std::map<HWND, CInputEdit*> EditMap;
+    EditMap& GetEditMap() { return m_hwndToEdit; }
 
 protected:
     bool OnInitDialog(WPARAM wParam, LPARAM lParam);
@@ -27,5 +30,5 @@ protected:
     HBRUSH m_hBrushRed;                       // +0x4C
     CInputEdit m_edits[kTotalBindings];       // +0x50 (27 * 0x5C = 0x9B4)
     std::map<int, CInputEdit*> m_idToEdit;    // +0xA04
-    std::map<HWND, CInputEdit*> m_hwndToEdit; // +0xA14
+    EditMap m_hwndToEdit;                     // +0xA14
 };

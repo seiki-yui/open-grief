@@ -217,14 +217,14 @@ CInputEdit::~CInputEdit()
 
 bool CInputEdit::OnPaint(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
-    HideCaret(m_hWnd);
+    HideCaret(GetHandle());
     PAINTSTRUCT ps;
-    HDC hdc = BeginPaint(m_hWnd, &ps);
+    HDC hdc = BeginPaint(GetHandle(), &ps);
     if (hdc != NULL)
     {
         RECT rc;
-        GetClientRect(m_hWnd, &rc);
-        HWND hWnd = m_hWnd;
+        GetClientRect(GetHandle(), &rc);
+        HWND hWnd = GetHandle();
         if (GetFocus() == hWnd)
         {
             FillRect(hdc, &rc, m_hBrushFocus);
@@ -257,7 +257,7 @@ bool CInputEdit::OnPaint(WPARAM /*wParam*/, LPARAM /*lParam*/)
         DrawTextA(hdc, text, static_cast<int>(strlen(text)), &rc,
                   DT_CENTER | DT_VCENTER | DT_EDITCONTROL | DT_END_ELLIPSIS);
         SelectObject(hdc, oldFont);
-        EndPaint(m_hWnd, &ps);
+        EndPaint(GetHandle(), &ps);
     }
     return true;
 }
@@ -269,9 +269,9 @@ bool CInputEdit::OnEraseBkgnd(WPARAM /*wParam*/, LPARAM /*lParam*/)
 
 bool CInputEdit::OnMouseClick(WPARAM wParam, LPARAM /*lParam*/)
 {
-    SendMessageA(GetDlgItem(m_hWnd, LOWORD(wParam)), EM_SETSEL, 0, 0);
-    SetFocus(m_hWnd);
-    InvalidateRect(m_hWnd, NULL, TRUE);
+    SendMessageA(GetDlgItem(GetHandle(), LOWORD(wParam)), EM_SETSEL, 0, 0);
+    SetFocus(GetHandle());
+    InvalidateRect(GetHandle(), NULL, TRUE);
     return true;
 }
 
@@ -290,22 +290,15 @@ CInputDialog::~CInputDialog()
 
 bool CInputDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
-    ImmAssociateContext(m_hWnd, NULL);
+    ImmAssociateContext(GetHandle(), NULL);
     for (unsigned int i = 0; i < kTotalBindings; ++i)
     {
-        m_edits[i].Subclass(GetDlgItem(m_hWnd, g_EditCtrlIds[i]));
+        m_edits[i].Subclass(GetDlgItem(GetHandle(), g_EditCtrlIds[i]));
         m_idToEdit[g_EditCtrlIds[i]] = &m_edits[i];
-        m_hwndToEdit[GetDlgItem(m_hWnd, g_EditCtrlIds[i])] = &m_edits[i];
+        m_hwndToEdit[GetDlgItem(GetHandle(), g_EditCtrlIds[i])] = &m_edits[i];
         ImmAssociateContext(m_edits[i].GetHandle(), NULL);
     }
     return true;
-}
-
-CInputEdit* CInputDialog::FindEditByHwnd(HWND hWnd)
-{
-    std::map<HWND, CInputEdit*>::iterator it = m_hwndToEdit.find(hWnd);
-    if (it != m_hwndToEdit.end()) return it->second;
-    return NULL;
 }
 
 bool CInputDialog::OnMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT* result)
@@ -315,8 +308,8 @@ bool CInputDialog::OnMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, 
         WORD notify = HIWORD(wParam);
         if (notify == EN_SETFOCUS || notify == EN_KILLFOCUS)
         {
-            SendMessageA(GetDlgItem(m_hWnd, LOWORD(wParam)), EM_SETSEL, 0, 0);
-            InvalidateRect(GetDlgItem(m_hWnd, LOWORD(wParam)), NULL, TRUE);
+            SendMessageA(GetDlgItem(GetHandle(), LOWORD(wParam)), EM_SETSEL, 0, 0);
+            InvalidateRect(GetDlgItem(GetHandle(), LOWORD(wParam)), NULL, TRUE);
             return true;
         }
     }
@@ -343,9 +336,8 @@ CConfigDialog::CConfigDialog()
 
 bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
-    CFileReader reader;
-    ImmAssociateContext(m_hWnd, NULL);
-    m_hTab = GetDlgItem(m_hWnd, 1076);
+    ImmAssociateContext(GetHandle(), NULL);
+    m_hTab = GetDlgItem(GetHandle(), 1076);
 
     TCITEMA item;
     item.mask = TCIF_TEXT;
@@ -360,21 +352,15 @@ bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
     SendMessageA(m_hTab, TCM_ADJUSTRECT, FALSE, reinterpret_cast<LPARAM>(&rc));
 
     m_keyDialog.CreateModeless(
-        reinterpret_cast<HINSTANCE>(GetWindowLongA(m_hWnd, GWL_HINSTANCE)),
+        reinterpret_cast<HINSTANCE>(GetWindowLongA(GetHandle(), GWL_HINSTANCE)),
         MAKEINTRESOURCEA(103), m_hTab);
-    if (IsWindow(m_keyDialog.GetHandle()))
-    {
-        ShowWindow(m_keyDialog.GetHandle(), SW_SHOW);
-    }
+    m_keyDialog.Show(SW_SHOW);
     MoveWindow(m_keyDialog.GetHandle(), rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, TRUE);
 
     m_padDialog.CreateModeless(
-        reinterpret_cast<HINSTANCE>(GetWindowLongA(m_hWnd, GWL_HINSTANCE)),
+        reinterpret_cast<HINSTANCE>(GetWindowLongA(GetHandle(), GWL_HINSTANCE)),
         MAKEINTRESOURCEA(104), m_hTab);
-    if (IsWindow(m_padDialog.GetHandle()))
-    {
-        ShowWindow(m_padDialog.GetHandle(), SW_HIDE);
-    }
+    m_padDialog.Show(SW_HIDE);
     MoveWindow(m_padDialog.GetHandle(), rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, TRUE);
 
     for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
@@ -382,14 +368,15 @@ bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
         m_padDialog.GetEdit(i).SetDeviceType(1);
     }
 
-    SendDlgItemMessageA(m_hWnd, 1001, TBM_SETRANGEMAX, FALSE, 100);
-    SendDlgItemMessageA(m_hWnd, 1001, TBM_SETRANGEMIN, FALSE, 0);
+    SendDlgItemMessageA(GetHandle(), 1001, TBM_SETRANGEMAX, FALSE, 100);
+    SendDlgItemMessageA(GetHandle(), 1001, TBM_SETRANGEMIN, FALSE, 0);
     ResetKeyDefaults();
     LoadConfigFile();
-    SendDlgItemMessageA(m_hWnd, 1001, TBM_SETPOS, TRUE, g_Config.masterVolume);
-    PostMessageA(m_hWnd, WM_HSCROLL, 0, 0);
-    CheckDlgButton(m_hWnd, 1008, g_Config.fullScreen != 0 ? BST_CHECKED : BST_UNCHECKED);
+    SendDlgItemMessageA(GetHandle(), 1001, TBM_SETPOS, TRUE, g_Config.masterVolume);
+    PostMessageA(GetHandle(), WM_HSCROLL, 0, 0);
+    CheckDlgButton(GetHandle(), 1008, g_Config.fullScreen != 0 ? BST_CHECKED : BST_UNCHECKED);
 
+    CFileReader reader;
     int padSel[3] = { 0, 1, 2 };
     if (reader.Open("keyconfig.dat"))
     {
@@ -413,7 +400,7 @@ bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
         reader.Close();
     }
 
-    InitDirectInput(m_hWnd, reinterpret_cast<HINSTANCE>(GetWindowLongA(m_hWnd, GWL_HINSTANCE)));
+    InitDirectInput(GetHandle(), reinterpret_cast<HINSTANCE>(GetWindowLongA(GetHandle(), GWL_HINSTANCE)));
     InitKeyboard();
     EnumGamepads();
 
@@ -429,7 +416,7 @@ bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
         SendMessageA(m_hPadCombo[p], CB_SETCURSEL, padSel[p] < 0 ? 0 : padSel[p], 0);
     }
 
-    SetTimer(m_hWnd, 0, 10, NULL);
+    SetTimer(GetHandle(), 0, 10, NULL);
     return true;
 }
 
@@ -469,12 +456,12 @@ bool CConfigDialog::OnTabChange(NMHDR* /*pnm*/)
     switch (SendMessageA(m_hTab, TCM_GETCURSEL, 0, 0))
     {
     case 0:
-        if (IsWindow(m_keyDialog.GetHandle())) ShowWindow(m_keyDialog.GetHandle(), SW_SHOW);
-        if (IsWindow(m_padDialog.GetHandle())) ShowWindow(m_padDialog.GetHandle(), SW_HIDE);
+        m_keyDialog.Show(SW_SHOW);
+        m_padDialog.Show(SW_HIDE);
         break;
     case 1:
-        if (IsWindow(m_keyDialog.GetHandle())) ShowWindow(m_keyDialog.GetHandle(), SW_HIDE);
-        if (IsWindow(m_padDialog.GetHandle())) ShowWindow(m_padDialog.GetHandle(), SW_SHOW);
+        m_keyDialog.Show(SW_HIDE);
+        m_padDialog.Show(SW_SHOW);
         break;
     }
     return true;
@@ -494,6 +481,20 @@ void CConfigDialog::FocusNextEdit(HWND hCurrent)
             InvalidateRect(hNext, NULL, FALSE);
         }
     }
+}
+
+int CInputDialog::GetSelectedGamepad(HWND edit)
+{
+    HMENU id = GetMenu(edit);
+    for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
+    {
+        if (reinterpret_cast<HMENU>(g_EditCtrlIds[i]) == id)
+        {
+            return static_cast<int>(SendMessageA(
+                GetDlgItem(GetHandle(), g_PadComboIds[i / 9]), CB_GETCURSEL, 0, 0));
+        }
+    }
+    return -1;
 }
 
 bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
@@ -520,10 +521,10 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
     }
     m_waitRelease = false;
 
-    CInputEdit* pKeyEdit = m_keyDialog.FindEditByHwnd(GetFocus());
-    if (pKeyEdit != NULL)
+    CInputDialog::EditMap::iterator keyEdit = m_keyDialog.GetEditMap().find(GetFocus());
+    if (keyEdit != m_keyDialog.GetEditMap().end())
     {
-        for (unsigned int i = 0; i < 256; ++i)
+        for (int i = 0; i < 256; ++i)
         {
             if (i == 0x94 || i == 0x3A || i == 0x70)
             {
@@ -531,54 +532,44 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
             }
             if (IsKeyPressed(DIK_ESCAPE))
             {
-                pKeyEdit->SetValue(-1);
-                pKeyEdit->SetDeviceType(-1);
-                FocusNextEdit(pKeyEdit->GetHandle());
+                keyEdit->second->SetValue(-1);
+                keyEdit->second->SetDeviceType(-1);
+                FocusNextEdit(keyEdit->second->GetHandle());
                 m_waitRelease = true;
                 return true;
             }
             if (IsKeyPressed(static_cast<unsigned char>(i)))
             {
-                pKeyEdit->SetValue(i);
-                pKeyEdit->SetDeviceType(-1);
-                FocusNextEdit(pKeyEdit->GetHandle());
+                keyEdit->second->SetValue(i);
+                keyEdit->second->SetDeviceType(-1);
+                FocusNextEdit(keyEdit->second->GetHandle());
                 m_waitRelease = true;
                 return true;
             }
         }
     }
 
-    CInputEdit* pPadEdit = m_padDialog.FindEditByHwnd(GetFocus());
-    if (pPadEdit != NULL)
+    CInputDialog::EditMap::iterator padEdit = m_padDialog.GetEditMap().find(GetFocus());
+    if (padEdit != m_padDialog.GetEditMap().end())
     {
-        int curId = reinterpret_cast<int>(GetMenu(pPadEdit->GetHandle()));
-        int padSel = -1;
-        for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
-        {
-            if (g_EditCtrlIds[i] == curId)
-            {
-                HWND hCombo = GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[i / 9]);
-                padSel = static_cast<int>(SendMessageA(hCombo, CB_GETCURSEL, 0, 0));
-                break;
-            }
-        }
+        int padSel = m_padDialog.GetSelectedGamepad(padEdit->second->GetHandle());
         if (!IsKeyPressed(DIK_ESCAPE) && GetAsyncKeyState(VK_ESCAPE) >= 0)
         {
             int btn = GetPressedPadInput(padSel);
             if (btn >= 0)
             {
-                pPadEdit->SetValue(btn);
-                pPadEdit->SetDeviceType(padSel);
-                FocusNextEdit(pPadEdit->GetHandle());
+                padEdit->second->SetValue(btn);
+                padEdit->second->SetDeviceType(padSel);
+                FocusNextEdit(padEdit->second->GetHandle());
                 m_waitRelease = true;
                 return true;
             }
         }
         else
         {
-            pPadEdit->SetValue(-1);
-            pPadEdit->SetDeviceType(1);
-            FocusNextEdit(pPadEdit->GetHandle());
+            padEdit->second->SetValue(-1);
+            padEdit->second->SetDeviceType(1);
+            FocusNextEdit(padEdit->second->GetHandle());
             m_waitRelease = true;
             return true;
         }
@@ -588,10 +579,10 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
 
 bool CConfigDialog::OnHScroll(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
-    int pos = static_cast<int>(SendDlgItemMessageA(m_hWnd, 1001, TBM_GETPOS, 0, 0));
+    int pos = static_cast<int>(SendDlgItemMessageA(GetHandle(), 1001, TBM_GETPOS, 0, 0));
     try
     {
-        SetDlgItemTextA(m_hWnd, 1014, boost::lexical_cast<std::string>(pos).c_str());
+        SetDlgItemTextA(GetHandle(), 1014, boost::lexical_cast<std::string>(pos).c_str());
     }
     catch (...)
     {
@@ -602,9 +593,9 @@ bool CConfigDialog::OnHScroll(WPARAM /*wParam*/, LPARAM /*lParam*/)
 bool CConfigDialog::OnDefault(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
     ResetConfigDefaults();
-    SendDlgItemMessageA(m_hWnd, 1001, TBM_SETPOS, TRUE, g_Config.masterVolume);
-    PostMessageA(m_hWnd, WM_HSCROLL, 0, 0);
-    CheckDlgButton(m_hWnd, 1008, g_Config.fullScreen != 0 ? BST_CHECKED : BST_UNCHECKED);
+    SendDlgItemMessageA(GetHandle(), 1001, TBM_SETPOS, TRUE, g_Config.masterVolume);
+    PostMessageA(GetHandle(), WM_HSCROLL, 0, 0);
+    CheckDlgButton(GetHandle(), 1008, g_Config.fullScreen != 0 ? BST_CHECKED : BST_UNCHECKED);
     ResetKeyDefaults();
     InvalidateRect(m_padDialog.GetHandle(), NULL, FALSE);
     InvalidateRect(m_keyDialog.GetHandle(), NULL, FALSE);
@@ -644,49 +635,49 @@ bool CConfigDialog::OnOK(WPARAM /*wParam*/, LPARAM /*lParam*/)
     else
     {
         // Shift-JIS: "ボタン設定ファイルの書出しに失敗しました。" / "エラー"
-        MessageBoxA(m_hWnd,
+        MessageBoxA(GetHandle(),
             "\x83\x7b\x83\x5e\x83\x93\x90\xdd\x92\xe8\x83\x74\x83\x40\x83\x43\x83\x8b\x82\xcc\x8f\x91\x8f\x6f\x82\xb5\x82\xc9\x8e\xb8\x94\x73\x82\xb5\x82\xdc\x82\xb5\x82\xbd\x81\x42",
             "\x83\x47\x83\x89\x81\x5b", MB_ICONERROR);
     }
 
-    g_Config.masterVolume = static_cast<int>(SendDlgItemMessageA(m_hWnd, 1001, TBM_GETPOS, 0, 0));
-    g_Config.fullScreen = IsDlgButtonChecked(m_hWnd, 1008) & 1;
+    g_Config.masterVolume = static_cast<int>(SendDlgItemMessageA(GetHandle(), 1001, TBM_GETPOS, 0, 0));
+    g_Config.fullScreen = IsDlgButtonChecked(GetHandle(), 1008) & 1;
     if (!SaveConfigFile())
     {
         // Shift-JIS: "設定ファイルの書出しに失敗しました。" / "エラー"
-        MessageBoxA(m_hWnd,
+        MessageBoxA(GetHandle(),
             "\x90\xdd\x92\xe8\x83\x74\x83\x40\x83\x43\x83\x8b\x82\xcc\x8f\x91\x8f\x6f\x82\xb5\x82\xc9\x8e\xb8\x94\x73\x82\xb5\x82\xdc\x82\xb5\x82\xbd\x81\x42",
             "\x83\x47\x83\x89\x81\x5b", MB_ICONERROR);
     }
     else
     {
-        EndDialog(m_hWnd, 0);
+        EndDialog(GetHandle(), 0);
     }
     return true;
 }
 
 bool CConfigDialog::OnCancel(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
-    PostMessageA(m_hWnd, WM_CLOSE, 0, 0);
+    PostMessageA(GetHandle(), WM_CLOSE, 0, 0);
     return true;
 }
 
 bool CConfigDialog::OnClose(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
     // Shift-JIS: "変更を保存せずに終了します。\nよろしいですか？" / "確認"
-    if (MessageBoxA(m_hWnd,
+    if (MessageBoxA(GetHandle(),
             "\x95\xcf\x8d\x58\x82\xf0\x95\xdb\x91\xb6\x82\xb9\x82\xb8\x82\xc9\x8f\x49\x97\xb9\x82\xb5\x82\xdc\x82\xb7\x81\x42\n\x82\xe6\x82\xeb\x82\xb5\x82\xa2\x82\xc5\x82\xb7\x82\xa9\x81\x48",
             "\x8a\x6d\x94\x46",
             MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES)
     {
-        EndDialog(m_hWnd, 1);
+        EndDialog(GetHandle(), 1);
     }
     return true;
 }
 
 bool CConfigDialog::OnDestroy(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
-    KillTimer(m_hWnd, 0);
+    KillTimer(GetHandle(), 0);
     ReleaseDirectInput();
     return true;
 }

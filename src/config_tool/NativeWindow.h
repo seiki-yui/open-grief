@@ -63,6 +63,14 @@ public:
         return false;
     }
 
+    void Show(int cmd)
+    {
+        if (IsWindow(m_hWnd))
+        {
+            ShowWindow(m_hWnd, cmd);
+        }
+    }
+
     bool Subclass(HWND hWnd);
     bool Unsubclass();
 

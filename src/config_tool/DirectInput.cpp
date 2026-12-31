@@ -13,7 +13,7 @@ namespace
     unsigned char g_keyState[256];
     int g_padCount = 0;
     std::vector<DIJOYSTATE> g_padStates;
-    std::vector<DWORD> g_padButtons;
+    std::vector<int> g_padButtons;
 
     BOOL CALLBACK EnumAxesCallback(const DIDEVICEOBJECTINSTANCEA* pdidoi, VOID* /*pContext*/)
     {
@@ -35,10 +35,13 @@ namespace
     {
         if (g_pDI != NULL)
         {
-            LPDIRECTINPUTDEVICE8A dev = NULL;
-            g_padDevices.push_back(dev);
+            g_padDevices.push_back(NULL);
             HRESULT hr = g_pDI->CreateDevice(pdidInstance->guidInstance, &g_padDevices.back(), NULL);
-            if (SUCCEEDED(hr))
+            if (FAILED(hr))
+            {
+                g_padDevices.pop_back();
+            }
+            else
             {
                 g_padDevices.back()->SetDataFormat(&c_dfDIJoystick);
                 g_padDevices.back()->SetCooperativeLevel(g_hWnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND);
@@ -54,10 +57,6 @@ namespace
                 g_padDevices.back()->GetDeviceInfo(&info);
                 std::string name(info.tszProductName);
                 g_padNames.push_back(name);
-            }
-            else
-            {
-                g_padDevices.pop_back();
             }
         }
         return DIENUM_CONTINUE;
@@ -333,27 +332,32 @@ bool IsPadInputPressed(int padIndex, int code)
     return CheckPadInput(&g_padStates[padIndex], code) != 0;
 }
 
+static int GetPadButtonState(const DIJOYSTATE* state, int code)
+{
+    if (code < 0 || state == NULL)
+    {
+        return 0;
+    }
+    return CheckPadInput(state, code);
+}
+
 int GetPressedPadInput(int padIndex)
 {
-    if (padIndex < 0 || padIndex >= g_padCount)
-    {
-        return -1;
-    }
-    const DIJOYSTATE* st = &g_padStates[padIndex];
+    const DIJOYSTATE* st = GetGamepadState(padIndex);
     if (st == NULL)
     {
         return -1;
     }
     for (int i = 0x300; i < 0x310; ++i)
     {
-        if (i >= 0 && CheckPadInput(st, i))
+        if (GetPadButtonState(st, i))
         {
             return i;
         }
     }
-    for (int i = 0x200; i <= 0x210; ++i)
+    for (int i = 0x200; i < 0x211; ++i)
     {
-        if (i >= 0 && CheckPadInput(st, i))
+        if (GetPadButtonState(st, i))
         {
             return i;
         }
