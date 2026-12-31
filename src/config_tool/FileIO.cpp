@@ -4,6 +4,8 @@
 
 // 全局配置数据（对应原版 0x00448798）
 ConfigData g_Config;
+// 全局基础目录字符串（对应原版 TU 1 0x0044722C / XCU 0x00437370）
+std::string g_baseDirectory("");
 
 CFileReader::~CFileReader()
 {

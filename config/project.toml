@@ -25,10 +25,10 @@ dxsdk_include = 'D:\Programs\Environment\DXSDK_Jun10\Include'
 dxsdk_lib = 'D:\Programs\Environment\DXSDK_Jun10\Lib\x86'
 dxsdk_bin = 'D:\Programs\Environment\DXSDK_Jun10\Utilities\bin\x86'
 
-# Boost 1.47.0（已通过 exception_ptr.hpp 行号 123 与 class exception_ptr 签名双端实证锁定）
-boost_dir = 'D:\Programs\Environment\boost_1_47_0'
-boost_lib = 'D:\Programs\Environment\boost_1_47_0\stage\lib'
-boost_version = "1.47.0"
+# Boost 1.47.0 beta 1（已通过 exception_ptr.hpp 行号 123 与 dot_path(L".") 走模板构造函数双证锁定）
+boost_dir = 'D:\Programs\Environment\boost_1_47_0_beta1'
+boost_lib = 'D:\Programs\Environment\boost_1_47_0_beta1\stage\lib'
+boost_version = "1.47.0 beta 1"
 
 # 预期精确编译器/链接器版本（源自原版 Rich Header 与烟雾测试验证）
 cl_version = "16.00.30319.01"

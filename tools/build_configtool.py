@@ -62,12 +62,13 @@ def main() -> int:
         return r.returncode
 
     src_dir = os.path.join(ROOT, tcfg["src_dir"])
-    # 按原版 .text 顺序显式排列编译单元（TU 2 合并了 GetPressedPadInput、InputEdit、InputDialog 与 ConfigDialog）
+    # 按原版 .text 顺序显式排列 5 个 LTCG 编译单元
     ordered_names = [
         "FileIO.cpp",
         "ConfigDialog.cpp",
         "DirectInput.cpp",
         "NativeWindow.cpp",
+        "FilePath.cpp",
     ]
     sources = [os.path.join(src_dir, n) for n in ordered_names]
     for s in sources:

@@ -82,7 +82,7 @@ def main() -> int:
 
     env = build_env(tc)
     stage_lib = tc["boost_lib"]
-    build_root = os.path.join(ROOT, "build", "boost_1_47_0")
+    build_root = os.path.join(ROOT, "build", "boost_1_47_0_beta1")
 
     system_srcs = ["libs/system/src/error_code.cpp"]
     fs_srcs = [
