@@ -150,11 +150,10 @@ void EnumGamepads()
                     "DInput-Error", MB_OK);
         return;
     }
-    g_padCount = static_cast<int>(g_padDevices.size() & 0xFF);
+    g_padCount = static_cast<unsigned char>(g_padDevices.size());
     DIJOYSTATE empty;
     memset(&empty, 0, sizeof(empty));
-    g_padStates.clear();
-    g_padStates.resize(g_padCount, empty);
+    g_padStates.assign(g_padCount, empty);
 }
 
 void ReleaseDirectInput()
