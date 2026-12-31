@@ -70,8 +70,8 @@ CNativeWindow::OnMessage
 CNativeWindow::Unsubclass
 windows_file_codecvt::do_in	RAW
 windows_file_codecvt::do_out	RAW
-generic_error_category::message
-system_error_category::message
+generic_error_category::message	RAW
+system_error_category::message	RAW
 wctomb_s	RAW
 write_char	RAW
 write_string	RAW

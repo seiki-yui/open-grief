@@ -26,7 +26,7 @@ HWND CNativeDialog::CreateModeless(HINSTANCE hInstance, LPCTSTR templateName, HW
         m_hWnd = CreateDialogParamA(hInstance, templateName, hParent, DialogProc, 0);
         if (IsWindow(m_hWnd) == TRUE)
         {
-            GetWindowMap().insert(std::make_pair(m_hWnd, this));
+            AddWindow(m_hWnd, this);
         }
     }
     return m_hWnd;
@@ -62,7 +62,7 @@ INT_PTR CALLBACK CNativeDialog::DialogProc(HWND hWnd, UINT msg, WPARAM wParam, L
         if (s_pendingDialog != NULL)
         {
             CNativeDialog* dlg = s_pendingDialog;
-            wmap.insert(std::make_pair(hWnd, dlg));
+            wmap.insert(std::pair<HWND, CNativeWindow*>(hWnd, dlg));
             s_pendingDialog->m_hWnd = hWnd;
             s_pendingDialog = NULL;
             std::map<UINT, MsgHandler>::iterator mit = dlg->m_msgHandlers.find(WM_INITDIALOG);

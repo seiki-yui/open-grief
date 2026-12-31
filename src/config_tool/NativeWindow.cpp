@@ -23,6 +23,15 @@ CNativeWindow::~CNativeWindow()
     }
 }
 
+bool CNativeWindow::Subclass(HWND hWnd)
+{
+    m_hWnd = hWnd;
+    GetWindowMap()[m_hWnd] = this;
+    m_prevWndProc = reinterpret_cast<WNDPROC>(GetWindowLongA(m_hWnd, GWL_WNDPROC));
+    SetWindowLongA(m_hWnd, GWL_WNDPROC, reinterpret_cast<LONG>(SubclassProc));
+    return true;
+}
+
 LRESULT CALLBACK CNativeWindow::WindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     LRESULT result = 0;
@@ -147,15 +156,6 @@ void CNativeWindow::Show(int cmd)
     {
         ShowWindow(m_hWnd, cmd);
     }
-}
-
-bool CNativeWindow::Subclass(HWND hWnd)
-{
-    m_hWnd = hWnd;
-    GetWindowMap()[m_hWnd] = this;
-    m_prevWndProc = reinterpret_cast<WNDPROC>(GetWindowLongA(m_hWnd, GWL_WNDPROC));
-    SetWindowLongA(m_hWnd, GWL_WNDPROC, reinterpret_cast<LONG>(SubclassProc));
-    return true;
 }
 
 // 窗口类注册与创建参数参照同版本程序的 Win32 初始化流程。注册一次后可复用该类。

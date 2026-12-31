@@ -126,7 +126,7 @@ void GetFullPath(std::string& path)
     boost::scoped_array<char> buffer(new char[0xFFFF]);
     if (GetFullPath(path.c_str(), buffer.get(), 0xFFFF))
     {
-        path = buffer.get();
+        path.assign(buffer.get());
     }
     std::replace(path.begin(), path.end(), '\\', '/');
 }
