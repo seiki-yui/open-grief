@@ -17,11 +17,12 @@ public:
     bool InitDirectInput(HWND window, HINSTANCE hInst);
     bool InitKeyboard();
     bool InitMouse();
-    void EnumGamepads();
+    bool EnumGamepads();
     void ReleaseDirectInput();
 
     void UpdateKeyboard();
     void UpdateGamepads();
+    void UpdateMouse();
 
     const unsigned char* GetKeyStateBuffer();
     bool IsKeyPressed(unsigned char key);
@@ -31,6 +32,7 @@ public:
     bool IsPadInputPressed(int padIndex, int code);
 
 private:
+    void ShowError(const char* message);
     static BOOL CALLBACK EnumJoyCallback(const DIDEVICEINSTANCEA* instance, VOID* context);
     static BOOL CALLBACK EnumAxesCallback(const DIDEVICEOBJECTINSTANCEA* object, VOID* context);
 
@@ -44,9 +46,11 @@ private:
     int m_padCount;                // +0x130
     std::vector<DIJOYSTATE> m_padStates;
     std::vector<int> m_padButtons;
+    DIMOUSESTATE2 m_mouseState;   // +0x154
 };
 
 extern CDirectInput g_input;
 
+float GetPadAxis(const DIJOYSTATE* state, int code);
 unsigned char CheckPadInput(const DIJOYSTATE* state, int code);
 int GetPressedPadInput(int padIndex);

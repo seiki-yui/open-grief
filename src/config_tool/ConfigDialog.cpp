@@ -194,7 +194,7 @@ int g_EditCtrlIds[27] = {
 // 全局基础目录字符串（对应原版 TU 1 0x0044722C / XCU 0x00437370）
 std::string g_baseDirectory("");
 
-static int GetPadButtonState(const DIJOYSTATE* state, int code)
+static unsigned char GetPadButtonState(const DIJOYSTATE* state, int code)
 {
     if (code < 0 || state == NULL)
     {

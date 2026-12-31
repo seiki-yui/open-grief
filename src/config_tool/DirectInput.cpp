@@ -18,18 +18,14 @@ bool CDirectInput::InitDirectInput(HWND window, HINSTANCE hInst)
         if (FAILED(hr))
         {
             // Shift-JIS: "DirectInputオブジェクトの作成に失敗#0"
-            MessageBoxA(m_hWnd,
-                        "DirectInput\x83\x49\x83\x75\x83\x57\x83\x46\x83\x4e\x83\x67\x82\xcc\x8d\xec\x90\xac\x82\xc9\x8e\xb8\x94\x73#0",
-                        "DInput-Error", MB_OK);
+            ShowError("DirectInput\x83\x49\x83\x75\x83\x57\x83\x46\x83\x4e\x83\x67\x82\xcc\x8d\xec\x90\xac\x82\xc9\x8e\xb8\x94\x73#0");
             return false;
         }
         hr = m_pDI->Initialize(hInst, DIRECTINPUT_VERSION);
         if (FAILED(hr))
         {
             // Shift-JIS: "DirectInputオブジェクトの作成に失敗#1"
-            MessageBoxA(m_hWnd,
-                        "DirectInput\x83\x49\x83\x75\x83\x57\x83\x46\x83\x4e\x83\x67\x82\xcc\x8d\xec\x90\xac\x82\xc9\x8e\xb8\x94\x73#1",
-                        "DInput-Error", MB_OK);
+            ShowError("DirectInput\x83\x49\x83\x75\x83\x57\x83\x46\x83\x4e\x83\x67\x82\xcc\x8d\xec\x90\xac\x82\xc9\x8e\xb8\x94\x73#1");
             return false;
         }
     }
@@ -69,6 +65,11 @@ void CDirectInput::ReleaseDirectInput()
     }
 }
 
+void CDirectInput::ShowError(const char* message)
+{
+    MessageBoxA(m_hWnd, message, "DInput-Error", MB_OK);
+}
+
 bool CDirectInput::InitKeyboard()
 {
     if (m_pKeyboard == NULL)
@@ -77,18 +78,14 @@ bool CDirectInput::InitKeyboard()
         if (FAILED(hr))
         {
             // Shift-JIS: "キーボードの初期化に失敗"
-            MessageBoxA(m_hWnd,
-                        "\x83\x4c\x81\x5b\x83\x7b\x81\x5b\x83\x68\x82\xcc\x8f\x89\x8a\xfa\x89\xbb\x82\xc9\x8e\xb8\x94\x73",
-                        "DInput-Error", MB_OK);
+            ShowError("\x83\x4c\x81\x5b\x83\x7b\x81\x5b\x83\x68\x82\xcc\x8f\x89\x8a\xfa\x89\xbb\x82\xc9\x8e\xb8\x94\x73");
             return false;
         }
         hr = m_pKeyboard->SetDataFormat(&c_dfDIKeyboard);
         if (FAILED(hr))
         {
             // Shift-JIS: "データフォーマットの設定に失敗"
-            MessageBoxA(m_hWnd,
-                        "\x83\x66\x81\x5b\x83\x5e\x83\x74\x83\x48\x81\x5b\x83\x7d\x83\x62\x83\x67\x82\xcc\x90\xdd\x92\xe8\x82\xc9\x8e\xb8\x94\x73",
-                        "DInput-Error", MB_OK);
+            ShowError("\x83\x66\x81\x5b\x83\x5e\x83\x74\x83\x48\x81\x5b\x83\x7d\x83\x62\x83\x67\x82\xcc\x90\xdd\x92\xe8\x82\xc9\x8e\xb8\x94\x73");
             return false;
         }
         // 0x16 = DISCL_NOWINKEY | DISCL_NONEXCLUSIVE | DISCL_FOREGROUND
@@ -96,9 +93,7 @@ bool CDirectInput::InitKeyboard()
         if (FAILED(hr))
         {
             // Shift-JIS: "協調レベルの設定に失敗"
-            MessageBoxA(m_hWnd,
-                        "\x8b\xa6\x92\xb2\x83\x8c\x83\x78\x83\x8b\x82\xcc\x90\xdd\x92\xe8\x82\xc9\x8e\xb8\x94\x73",
-                        "DInput-Error", MB_OK);
+            ShowError("\x8b\xa6\x92\xb2\x83\x8c\x83\x78\x83\x8b\x82\xcc\x90\xdd\x92\xe8\x82\xc9\x8e\xb8\x94\x73");
             return false;
         }
         m_pKeyboard->Acquire();
@@ -106,50 +101,24 @@ bool CDirectInput::InitKeyboard()
     return true;
 }
 
-// 依据原版保留的 c_dfDIMouse2 及释放路径推测。配置工具启动时不调用，协作模式待核实。
-bool CDirectInput::InitMouse()
-{
-    if (m_pMouse == NULL)
-    {
-        HRESULT hr = m_pDI->CreateDevice(GUID_SysMouse, &m_pMouse, NULL);
-        if (FAILED(hr))
-        {
-            return false;
-        }
-        hr = m_pMouse->SetDataFormat(&c_dfDIMouse2);
-        if (FAILED(hr))
-        {
-            return false;
-        }
-        hr = m_pMouse->SetCooperativeLevel(m_hWnd, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
-        if (FAILED(hr))
-        {
-            return false;
-        }
-        m_pMouse->Acquire();
-    }
-    return true;
-}
-
-void CDirectInput::EnumGamepads()
+bool CDirectInput::EnumGamepads()
 {
     if (m_pDI == NULL)
     {
-        return;
+        return true;
     }
     HRESULT hr = m_pDI->EnumDevices(DI8DEVCLASS_GAMECTRL, EnumJoyCallback, NULL, DIEDFL_ATTACHEDONLY);
     if (FAILED(hr))
     {
         // Shift-JIS: "デバイスの列挙に失敗"
-        MessageBoxA(m_hWnd,
-                    "\x83\x66\x83\x6f\x83\x43\x83\x58\x82\xcc\x97\xf1\x8b\x93\x82\xc9\x8e\xb8\x94\x73",
-                    "DInput-Error", MB_OK);
-        return;
+        ShowError("\x83\x66\x83\x6f\x83\x43\x83\x58\x82\xcc\x97\xf1\x8b\x93\x82\xc9\x8e\xb8\x94\x73");
+        return false;
     }
     m_padCount = static_cast<unsigned char>(m_padDevices.size());
     DIJOYSTATE empty;
     memset(&empty, 0, sizeof(empty));
     m_padStates.assign(m_padCount, empty);
+    return true;
 }
 
 void CDirectInput::UpdateKeyboard()
@@ -184,6 +153,57 @@ void CDirectInput::UpdateGamepads()
     }
 }
 
+// 主程序使用相对坐标模式。配置工具启动时仅初始化键盘和手柄。
+void CDirectInput::UpdateMouse()
+{
+    if (m_pMouse != NULL)
+    {
+        if (FAILED(m_pMouse->GetDeviceState(sizeof(m_mouseState), &m_mouseState)))
+        {
+            m_pMouse->Acquire();
+        }
+    }
+}
+
+bool CDirectInput::InitMouse()
+{
+    if (m_pMouse == NULL)
+    {
+        HRESULT hr = m_pDI->CreateDevice(GUID_SysMouse, &m_pMouse, NULL);
+        if (FAILED(hr))
+        {
+            ShowError("\x83\x7d\x83\x45\x83\x58\x82\xcc\x8f\x89\x8a\xfa\x89\xbb\x82\xc9\x8e\xb8\x94\x73");
+            return false;
+        }
+        hr = m_pMouse->SetDataFormat(&c_dfDIMouse2);
+        if (FAILED(hr))
+        {
+            ShowError("\x83\x66\x81\x5b\x83\x5e\x83\x74\x83\x48\x81\x5b\x83\x7d\x83\x62\x83\x67\x82\xcc\x90\xdd\x92\xe8\x82\xc9\x8e\xb8\x94\x73");
+            return false;
+        }
+        hr = m_pMouse->SetCooperativeLevel(m_hWnd, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
+        if (FAILED(hr))
+        {
+            ShowError("\x8b\xa6\x92\xb2\x83\x8c\x83\x78\x83\x8b\x82\xcc\x90\xdd\x92\xe8\x82\xc9\x8e\xb8\x94\x73");
+            return false;
+        }
+        DIPROPDWORD mode;
+        mode.diph.dwSize = sizeof(mode);
+        mode.diph.dwHeaderSize = sizeof(mode.diph);
+        mode.diph.dwObj = 0;
+        mode.diph.dwHow = DIPH_DEVICE;
+        mode.dwData = DIPROPAXISMODE_REL;
+        hr = m_pMouse->SetProperty(DIPROP_AXISMODE, &mode.diph);
+        if (FAILED(hr))
+        {
+            ShowError("\x83\x76\x83\x8d\x83\x70\x83\x65\x83\x42\x82\xcc\x90\xdd\x92\xe8\x82\xc9\x8e\xb8\x94\x73");
+            return false;
+        }
+        m_pMouse->Acquire();
+    }
+    return true;
+}
+
 const unsigned char* CDirectInput::GetKeyStateBuffer()
 {
     return m_keyState;
@@ -215,6 +235,35 @@ std::string CDirectInput::GetGamepadName(int index)
         return "";
     }
     return m_padNames[index];
+}
+
+// 前六项为已设置在 -1000 到 1000 范围内的模拟轴，最后两项为方向帽的水平和垂直分量。
+float GetPadAxis(const DIJOYSTATE* st, int code)
+{
+    switch (code)
+    {
+    case 0x100: return st->lX / 1000.0f;
+    case 0x101: return st->lY / 1000.0f;
+    case 0x102: return st->lZ / 1000.0f;
+    case 0x103: return st->lRx / 1000.0f;
+    case 0x104: return st->lRy / 1000.0f;
+    case 0x105: return st->lRz / 1000.0f;
+    case 0x106:
+        if (LOWORD(st->rgdwPOV[0]) != 0xFFFF)
+        {
+            if (st->rgdwPOV[0] > 18000) return -1.0f;
+            if (st->rgdwPOV[0] > 0 && st->rgdwPOV[0] < 18000) return 1.0f;
+        }
+        return 0.0f;
+    case 0x107:
+        if (LOWORD(st->rgdwPOV[0]) != 0xFFFF)
+        {
+            if (st->rgdwPOV[0] < 9000 || st->rgdwPOV[0] > 27000) return -1.0f;
+            if (st->rgdwPOV[0] > 9000 && st->rgdwPOV[0] < 27000) return 1.0f;
+        }
+        return 0.0f;
+    }
+    return 0.0f;
 }
 
 unsigned char CheckPadInput(const DIJOYSTATE* st, int code)

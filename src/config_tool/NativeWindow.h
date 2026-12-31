@@ -21,46 +21,29 @@ public:
     template <class T>
     bool RegisterMessage(UINT msg, bool (T::*fn)(WPARAM, LPARAM), T* obj)
     {
-        if (obj != NULL)
-        {
-            T* p = dynamic_cast<T*>(this);
-            if (p != NULL)
-            {
-                m_msgHandlers[msg] = std::tr1::bind(fn, p, std::tr1::placeholders::_1, std::tr1::placeholders::_2);
-                return true;
-            }
-        }
-        return false;
+        T* p = obj == NULL ? NULL : dynamic_cast<T*>(this);
+        if (p == NULL) return false;
+        m_msgHandlers[msg] = std::tr1::bind(fn, p, std::tr1::placeholders::_1, std::tr1::placeholders::_2);
+        return true;
     }
 
     template <class T>
     bool RegisterCommand(WORD id, bool (T::*fn)(WPARAM, LPARAM), T* obj)
     {
-        if (obj != NULL)
-        {
-            T* p = dynamic_cast<T*>(this);
-            if (p != NULL)
-            {
-                m_cmdHandlers[id] = std::tr1::bind(fn, p, std::tr1::placeholders::_1, std::tr1::placeholders::_2);
-                return true;
-            }
-        }
-        return false;
+        T* p = obj == NULL ? NULL : dynamic_cast<T*>(this);
+        if (p == NULL) return false;
+        // WM_COMMAND 以完整的 wParam 为键，按钮点击的通知码为零。
+        m_cmdHandlers[MAKEWPARAM(id, 0)] = std::tr1::bind(fn, p, std::tr1::placeholders::_1, std::tr1::placeholders::_2);
+        return true;
     }
 
     template <class T>
-    bool RegisterNotify(UINT id, UINT code, bool (T::*fn)(NMHDR*), T* obj)
+    bool RegisterNotify(WORD id, UINT code, bool (T::*fn)(NMHDR*), T* obj)
     {
-        if (obj != NULL)
-        {
-            T* p = dynamic_cast<T*>(this);
-            if (p != NULL)
-            {
-                m_notifyMap[id][code] = std::tr1::bind(fn, p, std::tr1::placeholders::_1);
-                return true;
-            }
-        }
-        return false;
+        T* p = obj == NULL ? NULL : dynamic_cast<T*>(this);
+        if (p == NULL) return false;
+        m_notifyMap[id][code] = std::tr1::bind(fn, p, std::tr1::placeholders::_1);
+        return true;
     }
 
     void Show(int cmd)
@@ -76,6 +59,7 @@ public:
 
 protected:
     friend class CNativeDialog;
+    static LRESULT CALLBACK SubclassProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
     static LRESULT CALLBACK WindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
     HWND m_hWnd;                                                 // +0x04
