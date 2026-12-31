@@ -187,9 +187,6 @@ int g_EditCtrlIds[27] = {
     1059, 1061, 1063, 1065, 1067, 1069, 1071, 1073, 1075
 };
 
-// 全局基础目录字符串（对应原版 TU 1 0x0044722C / XCU 0x00437370）
-std::string g_baseDirectory("");
-
 static CConfigDialog s_dialog;
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR lpCmdLine, int /*nCmdShow*/)

@@ -2,6 +2,9 @@
 #include <windows.h>
 #include <string>
 
+// 原版 0x0044722C 仅见空串构造与析构。同版本主程序有多份同形对象，暂归入此共享头文件。
+static const std::string s_emptyString("");
+
 // 二进制文件读取封装类（对应原版 CFileReader，大小 0x0C 字节，8 槽虚表）
 class CFileReader
 {
