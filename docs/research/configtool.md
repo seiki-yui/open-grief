@@ -1,35 +1,52 @@
 # ConfigTool 研究记录
 
-## 本机复现
+## 当前复现步骤
 
-下列命令在仓库根目录执行。脚本使用 Python 3.14、项目配置中的 MSVC 2010、两套 SDK 及已编译的 Boost 1.47.0 beta 1。原版文件校验值见 `orig/checksums.sha256`。
+在仓库根目录执行。保留 `orig/gs_1.1/ConfigTool.exe`、`orig/gs_1.0/ConfigTool.exe` 和 1.1 随附的 `keyconfig.dat`，校验值见 `orig/checksums.sha256`。应用构建只需两版原件之一，完整 PE 检查使用两版，函数比对与实机对照使用 1.1。
 
-编译器和链接器仍为 MSVC 10.0 RTM。标准构建使用微软 KB2542054 附带的 x86 静态运行库与调试符号。将 [微软原始更新包](https://download.microsoft.com/download/8/1/A/81A66B3C-9AC4-4ABF-BFCC-776D142D13EB/VS10-KB2542054-x86.exe) 保存为 `downloads/VS10-KB2542054-x86.exe`，无需安装。安装包的 SHA-256 为 `8fdb2183bb7fe46959512b837e0ba9d40ee372b9e6bf281ed962d44a185502cd`。
-
-`tools/build_configtool.py` 首次运行时会调用 `tools/prepare_vc10_crt.py` 校验并离线提取到 `build/vc10-kb2542054/lib/`，复用时逐个核对两个 LIB 和两个 PDB。提取需要 7-Zip，可经 PATH、`config/project.toml` 或单独执行准备脚本时的 `--seven-zip` 指定。旧版 SDK 库保留，使用 `--sdk-crt` 可做对照构建。更新包和提取文件均不入库。
-
-复现原版头文件路径时使用 `tools/build_configtool.py --original-boost-path`。此选项在编译期间为现有 Boost 临时创建 `C:\home\lib\boost` 目录联接，需有创建权限。已有同一目录时直接使用，遇到其他同名目录即中止。退出时仅移除本次创建的联接及空父目录。默认命令直接使用本机路径。两者均保留实际调试文件 `build/ConfigTool.pdb`，通过原生链接选项 `/PDBALTPATH` 将原版的 PDB 路径写入 CodeView。
-
-比较函数需要 Capstone 5。清空 build 后，可从本机 Ghidra 安装目录离线恢复，仅写入忽略目录。
+1. 在 `config/project.toml` 核对 Python、MSVC 10.0 RTM、Windows SDK 7.1、DirectX SDK June 2010 与 Boost 1.47.0 beta 1 源码位置。`cl.exe` 为 16.00.30319.01，`link.exe` 为 10.00.30319.01。
+2. 将 [微软原始更新包](https://download.microsoft.com/download/8/1/A/81A66B3C-9AC4-4ABF-BFCC-776D142D13EB/VS10-KB2542054-x86.exe) 放在 `downloads/VS10-KB2542054-x86.exe`，无需安装。其 SHA-256 为 `8fdb2183bb7fe46959512b837e0ba9d40ee372b9e6bf281ed962d44a185502cd`。`prepare_vc10_crt.py` 首次离线提取并核验 x86 的 libcmt、libcpmt 及两个配套 PDB，后续构建逐个复核。提取时可在 PATH、项目配置或准备脚本的 `--seven-zip` 参数中指定 7-Zip。`--sdk-crt` 仅供对照。
+3. 首次构建自动编译 Boost 的 system 和 filesystem v3。两个静态库及校验清单位于 `build/boost_1_47_0_beta1/lib/`。脚本、核心源文件、路径或静态库内容变化会触发重编。更新外部头文件或替换同路径工具链后单独执行 `tools/build_boost.py` 强制重编。项目不会覆盖 Boost 安装目录下的旧版归档。
+4. 首次比对或重建 `build/` 后可用本机 Ghidra 附带的 Capstone 5 离线安装比对依赖。安装包、库、缓存和原件均不入库。
 
 ```powershell
 $python = 'D:\Programs\Environment\Python\3.14.6\python.exe'
+$env:PYTHONUTF8 = '1'
 $wheel = 'D:\Programs\Environment\Ghidra\ghidra_12.2_PUBLIC\Ghidra\Debug\Debugger-agent-dbgeng\pypkg\dist\capstone-5.0.6-py3-none-win_amd64.whl'
 & $python -m pip install --no-index --no-deps --target build\python $wheel
 ```
 
-每轮验证时依次执行以下命令。一旦某步失败应先排查，避免对旧产物进行比对。
+### 正式核验
+
+`--original-boost-path` 只在应用编译期间为现有 Boost 创建临时联接 `C:\home\lib\boost`，需要相应权限。已有同一目录时直接使用，遇到其他同名目录时中止。退出时仅移除本次创建的联接和空父目录。两个静态库在进入联接前按本机源码路径编译。原生链接选项 `/PDBALTPATH` 恢复 CodeView 中的路径，真实调试文件保留在 `build/ConfigTool.pdb`。
 
 ```powershell
+$python = 'D:\Programs\Environment\Python\3.14.6\python.exe'
 $env:PYTHONUTF8 = '1'
-& $python tools\test_match_report.py
-if ($LASTEXITCODE -ne 0) { throw '比对器测试失败' }
-& $python tools\build_configtool.py
+& $python -m unittest discover -s tools -p 'test_*.py'
+if ($LASTEXITCODE -ne 0) { throw '单元测试失败' }
+& $python tools\build_configtool.py --original-boost-path
 if ($LASTEXITCODE -ne 0) { throw '原生构建失败' }
 & $python tools\match_report.py --check
-if ($LASTEXITCODE -ne 0) { throw '存在退化或报告生成失败' }
-& $python tools\match_report.py --diff OnTimer
+if ($LASTEXITCODE -ne 0) { throw '函数或数据检查不通过' }
+& $python tools\check_ltcg.py --rdata
+if ($LASTEXITCODE -ne 0) { throw '代码段或只读节检查不通过' }
+& $python tools\check_configtool_image.py --original-boost-path
+if ($LASTEXITCODE -ne 0) { throw 'PE 特征检查不通过' }
+& $python tools\check_configtool_shared.py
+if ($LASTEXITCODE -ne 0) { throw '共享组件验证失败' }
+& $python tools\check_configtool_dialog.py
+if ($LASTEXITCODE -ne 0) { throw '实机对照失败' }
+& $python tools\compare_exe.py orig\gs_1.1\ConfigTool.exe build\ConfigTool.exe
 ```
+
+最后一步独立返回 0 才代表完整文件相同，目前返回 1。普通构建完成后会自动打印比对结果，存在字节差异时允许构建本身成功。发现单项退化可用 `tools/match_report.py --diff OnTimer` 等命令定位，`tools/check_ltcg.py --detail --full-text` 列出两侧代码地址。
+
+### 其他构建模式
+
+- 默认直接运行 `tools/build_configtool.py`，使用本机 Boost 头文件路径，无需创建联接。路径长度改变只读节中的字符串和后续地址。配套执行 `tools/check_ltcg.py --full-text` 和不带路径选项的 `tools/check_configtool_image.py`。
+- 首次构建从校验过的原件生成 `build/ConfigTool.res` 和 `build/ConfigTool.manifest`。以后可以执行 `tools/build_configtool.py --cached-resources --original-boost-path`，构建过程只使用已校验的本机资源缓存，不读原版 EXE，也不自动执行比对。该模式同样可以去掉路径选项。缓存缺失或摘要不符会报错。可在原件仍可用时去掉 `--cached-resources` 重新提取。
+- 资源和微软运行库缓存经内容验证后，以继承目标目录权限的文件发布。直接从 Windows 私有临时目录移动文件会保留访问限制，可能导致其他构建账户无法复用。
 
 ## 判定标准
 
@@ -38,6 +55,57 @@ if ($LASTEXITCODE -ne 0) { throw '存在退化或报告生成失败' }
 - `RAW` 表示取出的函数体原始字节相同。重建端取下一 MAP 符号之前的内容，剥离末尾 CC 填充和识别出的跳转表。函数边界仍需人工复核。
 - `--check` 逐名检查 `config/configtool_baseline.txt`，新增匹配不能抵消已经验收的函数退化。CSV 的 data 行记录已知全局对象范围，bytes 行额外核对表内容，format 行解析 32 位 DirectInput 描述符、对象和 GUID。数据项单独检查，不计入函数总数。只在完整验证后更新该清单。
 - 构建脚本成功代表原生编译、链接和资源嵌入成功。单独运行 `tools/compare_exe.py orig/gs_1.1/ConfigTool.exe build/ConfigTool.exe` 时，返回 0 才代表全文件一致。
+
+## 2026-12-31 当前基线
+
+本节取自 `06935ec` 的一次完整原路径构建。旧轮次的未通过项、函数数目和源码划分只用于解释当时的实验。节内比较覆盖原版节的全部文件字节（含对齐），不能换算成项目完成度。
+
+| 原始文件比较 | 同位相同 | 原版长度 | 重建长度 |
+| --- | ---: | ---: | ---: |
+| .text | 137,237 | 224,256 | 224,256 |
+| .rdata | 37,849 | 40,448 | 40,448 |
+| .data | 22,514 | 22,528 | 22,528 |
+| .rsrc | 162,816 | 162,816 | 162,816 |
+| .reloc | 12,053 | 19,968 | 19,456 |
+| 整个文件（含头） | 373,481 | 471,040 | 470,528 |
+
+构建时间、校验值和 CodeView 标识等字段在重复构建中可能变化，表中整文件和只读节原始字节数为单次实测。原件为 1.0 和 1.1 相同的 `ConfigTool.exe`，SHA-256 以项目配置为准。
+
+使用 `--cached-resources --original-boost-path` 再次独立构建，函数报告逐行相同。两次构建之间仅有 7 B 变化，全部位于 PE 时间戳、校验值、调试时间戳和 CodeView 标识的字段范围内。`.text`、`.data`、`.rsrc`、`.reloc` 原始节的 SHA-256 各自一致，`.text` 为 `ecdb27c3012f06c687eee7f2da871e2e0c043a5067091a58eb34b366b104c7b7`。复核只读取文件。
+
+### 检查范围与边界
+
+| 范围 | 通过检查 | 代码长度 | 同址 | 原始内容相同 |
+| --- | ---: | ---: | ---: | ---: |
+| 明确跟踪的函数 | 78/78 | 见 CSV 各行 | 见 MAP | 33 |
+| LTCG 生成区 | 262/262 | 37,657 B | 84 | 90 |
+| 余下 MAP 区间 | 1,401/1,401 | 182,521 B | 872 | 788 |
+
+跟踪函数已包含在下面两行的范围内。MAP 区间可能合并别名或包含异常清理片段。区块同址只表示起点相同，原始内容相同也可能出现在不同地址。代码段还包含跳转表、表前对齐与块间间隙。
+
+- `check_ltcg.py` 逐一核对 1,450 个引用字段和 453 个不同目标，检查已知数据成员偏移、直接调用、虚表和识别出的跳转表。`--full-text` 追加的运行库检查按 MAP 切分区间，在原件中搜索全部候选，用双向地址约束、虚表、异常表和区间互斥排除歧义。两侧独立解码，另验 2,405 处 HIGHLOW、5,569 处跨区间直接调用或跳转。全代码段共识别出 449 个虚表槽位。
+- `--rdata` 进一步按真实位置检查只读节。SafeSEH 的 140 个入口按已排序 RVA 解析并对照代码映射。135 份 FuncInfo 及其附表覆盖 8,964 B。其余 2,104 B 包括 10 份 ThrowInfo、可捕获类型数组、共享类型记录及 SEH 作用域表等。2,117 处 HIGHLOW 中有 584 处目标地址变化。允许关联异常记录换位、调试时间戳和 PDB GUID、age 变化。该检查不会写入程序。
+- `check_configtool_image.py` 要求入口 RVA `0xe6b7`、Rich Header 九项及键值 `0x56ff0f1e`、导入顺序和槽位 127/127、资源 31/31 以及整个资源节一致。原路径模式还核对只读节大小、目录位置及原始导入区。`.data` 只允许两个 Boost 匿名类型的编号不同，原样相同的 RTTI 名称为 90/92。三组 DirectInput 表的 311 项继续单独验证。
+- `check_configtool_shared.py` 在临时目录独立链接共享库，检查路径、读写、窗口登记与移除、重复登记、消息和通知分派、文件对话框取消等。`check_configtool_dialog.py` 只操作本次启动的两个程序副本，比较首次运行、随附键位、确认取消、拒绝取消后继续、音量最小和最大、自定义配置、恢复默认八种情形。每种均核对控件、退出码和两个文件的全部字节。未覆盖每一种实体键盘、手柄及驱动状态。
+
+### 第四轮以来的有效变化
+
+1. `8b2815b` 使用独立窗口子类过程、完整命令键和共享输入对象。`192de53` 在 DirectInput 已初始化时提前返回，恢复独立的 142 B 初始化函数，以及主对话框对它的调用。`3fc52b2` 让输入页析构沿用基类的虚声明，恢复 this 的栈传递和两个删除析构入口。原先未通过的七项已全部通过。
+2. `221627c` 将配置读写和控件定义放回主编译单元，`ConfigDialog.cpp` 直接参与链接。`DirectInput.cpp`、`FilePath.cpp` 由 `lib.exe /LTCG` 归档为 `Common.lib`，`NativeDialog.cpp`、`NativeWindow.cpp` 归档为 `NativeUI.lib`。由链接器按依赖选入。原版有五个 LTCG 对象，两个静态库的名称和分组仍为工作假设。
+3. `9ff97ba` 使用 KB2542054 的静态运行库并复核资源节。`f4d6ad7` 通过共享窗口、文件路径和文件选择接口补足库依赖。Rich Header 的计数、导入名称与槽位顺序全部恢复。配置工具没有调用所有这些方法，部分实现根据库依赖和同版本程序推断。独立测试只能验证当前实现的行为，无法证明原作者使用了相同写法。
+4. `6d49f41` 在对话框主编译单元中先包含 `<map>`，使开头连续 30 个区块回到原位。`2f6b70c` 将 Boost 调试符号保存在对象内。对照实验中 `/Z7` 和 `/Zi` 都使 8 个运行库区间回到原位，`.text` 同位相同字节净增 232。保留 `/Z7` 避免依赖外部编译 PDB。该选择符合本机 Boost.Build 的调试符号配置，无法单凭这一现象确定原始编译命令。
+5. `06935ec` 在新建共享窗口时通过 `AddWindow` 登记，保留已有登记，并与 `RemoveWindow` 配套。子类化仍按原逻辑覆盖映射。完整验证中另有 57 个运行库区间同址，`LoadConfigFile` 和 `SaveConfigFile` 的函数体原始字节也恢复一致。该共享窗口路径未在配置工具中直接执行。
+
+### 仍待解决的差异
+
+- 文件读写类、消息映射、容器与 locale 模板有多处相同函数折叠。当前 `0x0041d7ee` 之后可见两段长度分别为 42 B 和 25 B 的清理函数，它们在原版归入更靠后的实例。`0x00420300–0x0042a700` 中多个大区间约偏移 29 B。`/VERBOSE`、`/VERBOSE:REF`、`/VERBOSE:ICF` 本身可能改变本机链接结果，观察库选择可用 `/VERBOSE:LIB`，正式数据以无诊断开关的构建为准。增加 ICF 迭代次数和多组预编译头均未改善当前结果。
+- 主对话框和输入对象比原版分别提前 16 B，路径对象提前 24 B。第一组 Boost 的 `posix_category` 指针也提前 12 B。单独加入 `boost/bind.hpp` 可观察到九个占位对象，但存活的回调类型来自 `std::tr1::bind`。不靠闲置头文件或虚构变量补空间。
+- 两种 Boost 错误类别的匿名编号为原版 `51480d9e`、本机 `01aeca34`。用已知头文件目录 `C:\home\lib\boost` 实际编译 `error_code.cpp` 得到 `0536f250`。183 份样本的编号变化与先将路径转小写、对父目录取 Windows 短路径、保留小写长文件名的规律相符。静态库原始构建目录仍未确认。编号属于真实类型数据。
+- HIGHLOW 两边各 5,912 项。重定位目录有效长度为原版 `0x30ac`、重建 `0x30a8`，目录之后均为零。节虚拟大小为 `0x4d18` 和 `0x4b06`，对齐后相差 512 B。禁止人为填充、改写记录、调整目标地址或用原版字节替换产物。
+
+## 早期实验档案
+
+以下记录保留每轮当时的结论。后续验证应采用上面的当前基线。
 
 ## 2026-12-31 基线复核
 

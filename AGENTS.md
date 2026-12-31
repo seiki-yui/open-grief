@@ -99,7 +99,7 @@ d:\Administrator\Desktop\26-12-28 OpenGrief\
 | MSVC IDE DLL | `D:\Programs\Environment\MSVC10\Program Files\Microsoft Visual Studio 10.0\Common7\IDE` | 运行 `cl.exe`/`link.exe` 时需加入 `PATH` |
 | Windows SDK 7.1 | `D:\Programs\Environment\MSVC10\Program Files\Microsoft SDKs\Windows\v7.1` | 含 `Bin\rc.exe`、`Include\Windows.h`、`Lib\{kernel32,user32,gdi32,ole32,imm32,winmm,uuid}.lib` |
 | DirectX SDK (June 2010) | `D:\Programs\Environment\DXSDK_Jun10` | `tar.exe` 免安装提取 `Include`、`Lib\x86`、`Utilities\bin\x86`；含 `d3d9.h`/`d3dx9.h`/`dinput.h`/`dsound.h` 及对应 `.lib` |
-| Boost 1.47.0 beta 1 | `D:\Programs\Environment\boost_1_47_0_beta1` | **已双证锁定**（发布于 `2011-06-21`）：① `exception_ptr.hpp` 行号 `123` 与 `class boost::exception_ptr` 签名精确匹配（1.47.0 正式版为行号 `124`，1.44–1.46.1 为 `typedef shared_ptr`）；② `dot_path(L".")` 走模板构造并拉入 `windows_file_codecvt` 与 46 个 `std::locale` facet（1.47.0 正式版新增 `path(const value_type* s)` 重载绕过 `codecvt()`）。静态库位于 `stage\lib\` |
+| Boost 1.47.0 beta 1 | `D:\Programs\Environment\boost_1_47_0_beta1` | **已双证锁定**（发布于 `2011-06-21`）：① `exception_ptr.hpp` 行号 `123` 与 `class boost::exception_ptr` 签名精确匹配（1.47.0 正式版为行号 `124`，1.44–1.46.1 为 `typedef shared_ptr`）；② `dot_path(L".")` 走模板构造并拉入 `windows_file_codecvt` 与 46 个 `std::locale` facet（1.47.0 正式版新增 `path(const value_type* s)` 重载绕过 `codecvt()`）。项目静态库位于 `build/boost_1_47_0_beta1/lib/` |
 | Ghidra 12.2 | `D:\Programs\Environment\Ghidra\ghidra_12.2_PUBLIC` | 已在 `support\launch.properties` 设置 `JAVA_HOME_OVERRIDE=D:\Programs\Environment\Java\openjdk-26.0.1` |
 | OpenJDK 26.0.1 | `D:\Programs\Environment\Java\openjdk-26.0.1` | 供 Ghidra 12.2 使用（本机另装有 JDK 17、JDK 21） |
 | Python | `D:\Programs\Environment\Python\3.14.6\python.exe` | 自动化分析、比对、构建脚本 |
@@ -116,14 +116,17 @@ $env:INCLUDE = "$dx\Include;$msvc\include;$sdk\Include"
 $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 ```
 
-### 4.2 离线安装包留档（`downloads/`，已忽略，约 1.7 GB）
+### 4.2 离线安装包留档（`downloads/`，已忽略，约 2.18 GB）
 | 文件 | 字节大小 | SHA256 |
 | --- | --- | --- |
 | `GRMSDKX_EN_DVD.iso` | `598,589,440` | `9f495e52f33d68125277cbca3565ce57904af7d506758a14691fa6e2479ad65c` |
 | `DXSDK_Jun10.exe` | `599,455,936` | `705271dc83bfee54d9b94e028426e288d5f070784b7446d164f48ecfbb2a02cb` |
 | `ghidra_12.2_PUBLIC_20261016.zip` | `569,712,708` | `2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67` |
+| `VS10-KB2542054-x86.exe` | `277,212,136` | `8fdb2183bb7fe46959512b837e0ba9d40ee372b9e6bf281ed962d44a185502cd` |
+| `boost_1_47_0_beta1.7z` | `42,479,968` | `87d5ef746b4dd92201bd9cae7b5f0aacb380b47ffe6ab6e1c2d4edf11ad130f0` |
+| `boost_1_47_0.zip`（仅作对照） | `90,593,052` | `af0a51757bf15d019bb342f6ecd3969f9c9d652dc3fdf6d74af0acf8077b1ad0` |
 
-（注：`D:\Administrator\Downloads\GRMSDKX_EN_DVD.iso` 重复副本已清理；工作区 `downloads/` 保留。）
+（注：`D:\Administrator\Downloads\GRMSDKX_EN_DVD.iso` 重复副本已清理，工作区 `downloads/` 保留。）
 
 ### 4.3 已踩过并解决的关键坑
 1. **Ghidra 12.2 需要 JDK 25+**：本机默认 `JAVA_HOME`/PATH 指向 Termurin JDK 21.0.11，直接运行会弹出交互提示要求手动选 JDK 25+；已在 `launch.properties` 锁定 `openjdk-26.0.1` 彻底解决。
@@ -241,43 +244,60 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 ### 8.1 接手与 Git
 
 - 当前开发分支 `m1/configtool`。先运行 `git status --short --branch` 和 `git log -5 --oneline`，保留本地未提交修改。2026-12-31 已将交接点 `f9a2c56` 推送至 GitHub 并核实。后续本地提交和远端差距以 Git 实际输出为准。
-- 最近源码基线 `dbf6e10`，比对器基线 `abb4592`。用项目 Python 依次执行 `tools/test_match_report.py`、`tools/build_configtool.py`、`tools/match_report.py --check`。预期 62 项中定位 61 项，掩码、已知引用及已识别跳转表匹配 55 项，原始字节相同 5 项。全文件仍有差异。
+- 当前复核点为 `06935ec`，包含配对的窗口登记与移除、`4f19c67` 的代码和只读节检查、`2f6b70c` 的 Boost 编译与 `ad20582` 的运行库缓存。按研究记录执行完整流程。跟踪函数 78/78，LTCG 区块 262/262，其余 MAP 区间 1,401/1,401。原始文件仍有差异。
 - 只提交明确列出的工程文件，提交说明使用中文。不要提交本地归档、原版文件、构建产物、下载包或参考工程。远端推送和主干合并按用户授权执行。
 - 重要历史节点包括 `79f96aa` 的 TU2 合并、`2552842` 的 Boost beta 1 和五编译单元、`73e8c7f` 的有符号映射键、`70b57e4` 的指令级掩码、`e41e330` 的调试目录及 `44a5fc6` 的窗口和输入逻辑。
 
 ### 8.2 工具链脚本（`tools/`，均用 `D:\Programs\Environment\Python\3.14.6\python.exe` 运行）
 | 脚本 | 作用 |
 | --- | --- |
-| `build_boost.py` | 以 `/MT /O2 /EHs /GR /GS` 原生编译 Boost（system + filesystem v3）为 `libboost_*-vc100-mt-s-1_47.lib`，输出到 `boost_1_47_0_beta1\stage\lib`，中间 `.obj` 在 `build/boost_1_47_0_beta1/` |
-| `build_configtool.py` | 提取 `.res`/`.manifest`（`rsrc.py`）→ 编译 5 个 `.cpp`（`/MT /O2 /arch:SSE2 /fp:fast /Oi /Oy- /GL /Zi /Gy /GR /EHsc /GS /W3`）→ `link /LTCG /DEBUG /INCREMENTAL:NO /MANIFEST:NO /SUBSYSTEM:WINDOWS /OPT:REF /OPT:ICF /DYNAMICBASE /NXCOMPAT /TSAWARE /MAP` → `mt.exe` 嵌入清单 → 自动调用 `compare_exe.py`。输出 `build/ConfigTool.exe`、`build/ConfigTool.map` 与 `build/ConfigTool.pdb` |
+| `prepare_vc10_crt.py` | 离线核对 KB2542054 更新包，提取并逐项校验 x86 静态库和调试符号。构建时优先使用这组运行库，编译器与链接器沿用 RTM。 |
+| `build_boost.py` | 以 `/MT /O2 /EHs /GR /GS /Z7` 原生编译 system 和 filesystem v3，归档至 `build/boost_1_47_0_beta1/lib/`。首次构建自动执行，单独运行会强制重编。 |
+| `build_configtool.py` | 核验原件和资源，编译五个单元，原生归档、链接并用 mt.exe 嵌入清单。生成 `build/ConfigTool.exe`、MAP 和 PDB。支持 `--original-boost-path` 以及 `--cached-resources`。 |
+| `check_ltcg.py` | 检查 262 个区块。`--full-text` 追加运行库区间，`--rdata` 包含前两项并核对整个只读节，后者要求复现原版头文件路径。 |
+| `check_configtool_image.py` | 校验两版原件、PE 结构、Rich、导入槽、RTTI、资源、可写数据与重定位。与原路径构建配套时加 `--original-boost-path`。 |
+| `check_configtool_shared.py`、`check_configtool_dialog.py` | 前者独立链接共享库并验证接口，后者在临时目录分别运行原版和重建版。 |
 | `match_report.py` | 从 `config/configtool_symbols.csv` 读取 track 行，使用 Capstone 5 解码并核对已知目标、全局对象成员偏移及紧邻函数的 x86 跳转表，另验控件 ID 和三组 DirectInput 格式表。`--diff 关键词` 定位差异，`--check` 逐项核验 `config/configtool_baseline.txt`。 |
 | `compare_exe.py` / `peinfo.py` / `rsrc.py` | 整 EXE 对比（PE 头/Rich Header/节区/导入表）、PE 解析、资源抽取 |
 | `analyze_ghidra.py` + `tools/ghidra/` | Ghidra 无头反编译；`build/decomp/config_tool/<8位小写地址>.c` 已含指定导出区间内 399 份伪代码（`build/` 被忽略，丢失可重跑） |
 
 ### 8.3 已做对照实验的编译配置
-- **ConfigTool 工程**：见上表 `build_configtool.py` 参数。`/EHsc`（工程）与 `/EHs`（Boost 官方 bjam 默认）是**双轨**；`/arch:SSE2 /fp:fast` 才能生成原版的 `movd/cvtdq2ps/comiss`；`/Oy-` 保留 `ebp` 帧；早期单独移除 `/Oi`、`/Gy` 未见提升，现使用 `/Zi` 配合链接器生成调试目录，`/Ob1`、`/Ox`、去 `/Oy-` 均变差。
+- **ConfigTool 工程**：编译采用 `/MT /O2 /arch:SSE2 /fp:fast /Oi /Oy- /GL /Zi /Gy /GR /EHsc /GS /W3`，链接采用 `/LTCG /DEBUG /INCREMENTAL:NO /OPT:REF /OPT:ICF /MANIFEST:NO /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /TSAWARE /MAP`。`/EHsc`（工程）与 `/EHs`（Boost 官方 bjam 默认）是**双轨**；`/arch:SSE2 /fp:fast` 才能生成原版的 `movd/cvtdq2ps/comiss`；`/Oy-` 保留 `ebp` 帧；早期单独移除 `/Oi`、`/Gy` 未见提升，现使用 `/Zi` 配合链接器生成调试目录，`/Ob1`、`/Ox`、去 `/Oy-` 均变差。
 - **Boost 精确版本 = `1.47.0 beta 1`（2011-06-21，`D:\Programs\Environment\boost_1_47_0_beta1`）**：双证 ①`exception_ptr.hpp` 的 `throw_line(__LINE__)` 恰为第 123 行（正式版 124 行）；②`path.hpp` 无 `path(const value_type*)` 重载，`dot_path(L".")` 走模板构造 → `wchar_t_codecvt_facet()` → `windows_file_codecvt` + 46 个 `std::locale` facet。旧目录 `boost_1_47_0`（正式版）已弃用，`config/project.toml` 已指向 beta1。
-- 原版源码路径指纹：`C:\home\lib\boost\...`（Boost 位于作者 `Sunfish` 机器）。匿名命名空间哈希 `?A0x51480d9e`（原版）与我们的 `?A0x01aeca34` 不同，可能与编译路径有关。哈希位于 .data，必须研究自然生成条件，禁止按元数据回填。
+- 原版源码路径指纹：`C:\home\lib\boost\...`（Boost 位于作者 `Sunfish` 机器）。匿名命名空间哈希 `?A0x51480d9e`（原版）与我们的 `?A0x01aeca34` 不同，已实测编号随静态库源码路径变化，头文件目录不足以确定原版静态库的编译目录。编号位于 .data，必须研究自然生成条件，禁止按元数据回填。
 
-### 8.4 ConfigTool 当前五个 LTCG 编译单元（文件归属为待验证假设）
-| TU | 源文件（本仓库） | 原版地址范围 / 特征 |
+### 8.4 五个 LTCG 编译单元
+
+| 当前源文件 | 链接方式 | 主要内容 |
 | --- | --- | --- |
-| 1 | `ConfigDialog.cpp`、`ConfigDialog.h`、`InputDialog.h`、`InputEdit.h`、`FileIO.h` | 对话框、编辑控件、GetPressedPadInput、WinMain、键名表、控件编号和 g_baseDirectory。文件读写类的方法定义移至类内。 |
-| 2 | `FileIO.cpp` | g_Config、ResetConfigDefaults、LoadConfigFile、SaveConfigFile。后三者在原版紧邻文件读写类，当前链接位置仍需研究。 |
-| 3 | `DirectInput.cpp/.h` | 0x004082a0 起的输入对象析构、初始化、释放、设备查询和静态枚举回调。原版仅一个全局输入对象注册退出清理。类名 CDirectInput 为暂定名。 |
-| 4 | `NativeWindow.cpp/.h`（`CNativeWindow`、`CNativeDialog`） | `0x004099a0–0x0040a5xx` |
-| 5 | `FilePath.cpp/.h`（`CModulePath` 全局 `char[260]` + `InitModulePath()`；`griefsyndrome.exe` 内同构对象位于 `0x006ab5a8`） | 在 ConfigTool 中无存活函数，仅其 `<boost/filesystem.hpp>` 引用的 `path.obj` 被 `link` 自然解入，XCU `0x00437400..0x00437430` |
+| `ConfigDialog.cpp` | 直接链接 | 包含 `ConfigData.h`、`FileIO.h`、主对话框、输入页和编辑控件。还包含键名和控件表、全局配置与 WinMain。 |
+| `DirectInput.cpp` | `Common.lib` | 输入对象、键盘、手柄、鼠标和枚举回调。 |
+| `FilePath.cpp` | `Common.lib` | 模块路径、文件辅助接口及 Boost.Filesystem 依赖。 |
+| `NativeDialog.cpp` | `NativeUI.lib` | 对话框创建、初始化、消息转发及对话框过程。 |
+| `NativeWindow.cpp` | `NativeUI.lib` | 窗口过程、消息分派、登记表、子类化及共享窗口操作。 |
+
+五个 LTCG 对象有 Rich Header 证据。两组静态库的分法、原文件名以及未在配置工具内存活的方法均属于工程推断。归档使用 `lib.exe /LTCG`，由链接器按引用选择对象。
 
 ### 8.5 当前成绩
 
-- 原生重建 468,992 B，原版 471,040 B。入口 RVA 0xe5b7，原版 0xe6b7。代码段虚拟大小少 256 B，原始位置匹配率 3.18%。布局偏移仍会影响大量函数，勿据此推算完成率。
-- 导入函数名集合 127/127 相同，顺序仍有差异。资源 31/31 内容一致。调试目录、RSDS 和 PDB 已由原生工具生成，路径与标识仍不同。
-- Rich Header 九项中五项计数一致，ProdID 131 已从 2 恢复为 3。其余四项按原版/重建列出，171 为 66/64，170 为 154/142，147 为 15/11，1 为 157/132。
-- 三张 DirectInput 表的 311 项共 4,976 B 与原版同址相同。鼠标初始化方法为依据格式表及释放路径作出的假设，配置工具不调用它。
-- 62 项中还有 7 项未过。逐项结果以 `tools/match_report.py` 为准。旧表的 OnTimer 长度 624 应为 627，主对话框 OnInitDialog 长度 1586 应为 1594。详见 [研究记录](docs/research/configtool.md)。
+以下均为 `--original-boost-path` 模式的结果。默认路径使用更长的头文件名，不能将两套报告混用。
+
+| 检查项 | 原版 | 重建 |
+| --- | ---: | ---: |
+| 文件长度 | 471,040 B | 470,528 B |
+| 入口 RVA | 0xe6b7 | 0xe6b7 |
+| .text / .rdata 虚拟大小 | 0x36a6a / 0x9c18 | 0x36a6a / 0x9c18 |
+| .data / .rsrc 虚拟大小 | 0x90c0 / 0x27aac | 0x90c0 / 0x27aac |
+| .reloc 虚拟大小 / 有效目录长度 | 0x4d18 / 0x30ac | 0x4b06 / 0x30a8 |
+| HIGHLOW | 5,912 | 5,912 |
+
+- 78 个跟踪函数中 33 个原始函数体相同。262 个 LTCG 区块中 84 个同址、90 个原始函数体相同。其余 1,401 个 MAP 区间中 872 个同址、788 个原始内容相同。三类数字有重叠，不能相加。
+- 代码段同位相同 137,237 / 224,256 B。只读节同位相同 37,849 / 40,448 B，核对 2,117 个指针、140 个 SafeSEH 入口和 11,068 B 异常区。允许地址、记录排列及调试元数据变化的检查已通过。
+- Rich 九项、键值、127 项导入和实际槽位、31 项资源及整个资源节均一致。三组 DirectInput 格式表共 311 项。可写节仅两个匿名编号有差异，原样相同的 RTTI 名称为 90/92。
+- 完整文件比较仍返回 1。当前不得标记 Milestone 1 完成。原件提取与缓存资源两次构建之间仅 7 B 元数据变化，函数报告相同。
 
 ### 8.6 早期失败实验（只适用于当时的源码和参数组合）
-1. `FileIO.cpp` 中调用 `boost::filesystem::exists` 等：误拉 `operations.obj`（含 `CreateHardLinkW`）；`LoadConfigFile` 里放 `static ... = path::codecvt()` 会污染 70B。当前采用 TU5 的 `InitModulePath()`，原始文件归属仍待复核。
+1. `FileIO.cpp` 中调用 `boost::filesystem::exists` 等：误拉 `operations.obj`（含 `CreateHardLinkW`）；`LoadConfigFile` 里放 `static ... = path::codecvt()` 会污染 70B。当前由 `FilePath.cpp` 中的 `CModulePath::Initialize` 自然引入路径操作。
 2. `CheckPadInput` 的 `case 0x20C..0x20F` 改成共用尾 `return 0;` 或用「`!= 0xFFFF && ...`」复合条件：对齐率变差（`83.38%` 反而降到 `82.27%`），旧实验数据仅供对照。现已通过各分支独立返回及分层判断 POV 方向解决。
 3. `GetPressedPadInput` 改为正向 `if (padIndex>=0 && ...)` 单出口，或搬到 `ConfigDialog.cpp`：被内联进 `OnTimer` 并使其 `.text` 增大。第三轮改用统一输入对象后，移回 `ConfigDialog.cpp` 已保住 OnTimer 的两次调用。
 4. `CNativeWindow::WindowProc` 开头 `&&` 链、`switch`、嵌套 `if` 三种写法均为 363 B（原版 372 B）。现已合并三种失焦条件及默认处理出口，372 B 通过检查。
@@ -288,8 +308,8 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 
 ### 8.7 剩余工作
 
-1. 重点复核 CInputDialog 析构的参数传递及两处标量删除析构，继续分析 map 插入及 DirectInput 的内联关系。OnTimer、WindowProc、CNativeWindow::OnMessage、CheckPadInput 均已通过，ReleaseDirectInput 和 EnumJoyCallback 也已通过。保留全部 55 项匹配及数据检查。
-2. 继续核对 .text、.rdata、.data、.reloc 的自然布局及库对象顺序。按 [逐字节一致计划](docs/逐字节一致计划.md) 保留原生构建产物，只允许在副本上对齐非确定性元数据和相关校验信息。
+1. 继续研究原生链接对同体函数的折叠选择，尤其是文件读写类、消息映射模板和 `0x0041d7ee–0x0042b2ef` 内的 locale 实例。区分同址、函数体一致与引用一致。用 `--rdata` 和 PE 检查防止局部改进掩盖其他退化。
+2. 查清未初始化数据的位置、静态 Boost 库编译目录、重定位目录与节尾零值空间差异。保留原生构建产物。仅时间戳、PDB 标识等非确定性元数据及相关校验可在副本中处理，匿名编号和节大小不得修补。
 3. 完成全文件逐字节验证后，再按项目工作流合入 master、打标签 `v0.1-configtool` 并进入 Milestone 2。
 
 ### 8.8 工作约定与本机坑（新增）
