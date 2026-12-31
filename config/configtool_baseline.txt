@@ -24,8 +24,10 @@ CInputEdit::OnPaint
 CInputEdit::OnEraseBkgnd
 CInputEdit::`scalar dtor'
 CInputDialog::CInputDialog
+CInputDialog::~CInputDialog
 CInputDialog::OnInitDialog
 CInputDialog::OnMessage
+CInputDialog::`scalar dtor'
 CConfigDialog::CConfigDialog
 CConfigDialog::OnInitDialog
 CConfigDialog::ResetKeyDefaults
@@ -38,6 +40,7 @@ CConfigDialog::OnOK
 CConfigDialog::OnCancel
 CConfigDialog::OnClose
 CConfigDialog::OnDestroy
+CConfigDialog::`scalar dtor'
 WinMain
 CommandMap::operator[](UINT&&)
 NotifyMap::operator[](const UINT&)

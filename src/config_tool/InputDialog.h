@@ -13,7 +13,7 @@ public:
     static const int kTotalBindings = 27;  // P1-P3 各 9 键
 
     CInputDialog();
-    virtual ~CInputDialog();
+    ~CInputDialog();
 
     virtual bool OnMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT* result);
 
