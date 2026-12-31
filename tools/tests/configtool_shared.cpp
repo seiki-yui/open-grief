@@ -97,8 +97,15 @@ static bool TestDispatch(HINSTANCE instance, const char* className, HWND first)
     CHECK(IsWindow(handle));
     CHECK(CNativeWindow::GetWindowMap().count(handle) == 0);
     CHECK(CNativeWindow::GetWindowMap().count(first) == 1);
+    // 另一对象不能覆盖已登记的窗口，移除后的窗口可以重新登记。
+    CNativeWindow* original = CNativeWindow::GetWindowMap().find(first)->second;
+    CNativeWindow::AddWindow(first, &window);
+    CHECK(CNativeWindow::GetWindowMap().find(first)->second == original);
     SendMessageA(handle, WM_COMMAND, MAKEWPARAM(42, BN_CLICKED), 123);
     CHECK(commandCalls == 2);
+    CNativeWindow::AddWindow(handle, &window);
+    SendMessageA(handle, WM_COMMAND, MAKEWPARAM(42, BN_CLICKED), 123);
+    CHECK(commandCalls == 3);
     return true;
 }
 

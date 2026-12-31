@@ -65,6 +65,12 @@ public:
     void SetTitle(LPCSTR title);
     SIZE GetTextSize(LPCSTR text);
 
+    // 新建窗口只登记一次。已有映射时保留原对象，子类化另行处理。
+    static void AddWindow(HWND hWnd, CNativeWindow* window)
+    {
+        GetWindowMap().insert(std::make_pair(hWnd, window));
+    }
+
     static void RemoveWindow(HWND hWnd)
     {
         GetWindowMap().erase(hWnd);

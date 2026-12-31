@@ -187,7 +187,7 @@ bool CNativeWindow::Create(HINSTANCE instance, LPCSTR className, LPCSTR title,
     {
         return false;
     }
-    GetWindowMap()[m_hWnd] = this;
+    AddWindow(m_hWnd, this);
     ShowWindow(m_hWnd, cmdShow);
     UpdateWindow(m_hWnd);
     return true;
