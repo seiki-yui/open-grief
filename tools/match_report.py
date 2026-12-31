@@ -155,6 +155,40 @@ def known_refs(code, va, pe, relocs, names):
     return refs
 
 
+def jump_tables(data, pe, code, va, relocs):
+    """核对 x86 jmp [index*4 + 表地址] 引用的紧邻跳转表，保留分支顺序和重复项。"""
+    decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    starts = set()
+    tables = {}
+    for addr, size, _, _ in decoder.disasm_lite(code, va):
+        starts.add(addr)
+        i = addr - va
+        # FF /4，SIB 指定比例 4、无基址。索引字段 4 代表无索引。
+        if size != 7 or code[i:i + 2] != b"\xff\x24":
+            continue
+        sib = code[i + 2]
+        if (sib & 0xc7) != 0x85 or sib == 0xa5:
+            continue
+        table = struct.unpack_from("<I", code, i + 3)[0]
+        if table == ((va + len(code) + 3) & ~3):
+            tables[i] = table
+    result = {}
+    for i, table in tables.items():
+        targets = []
+        slot = table
+        while slot - pe["image_base"] in relocs:
+            raw = va_to_bytes(data, pe, slot, 4)
+            if len(raw) != 4:
+                raise ValueError(f"0x{slot:08x} 跳转表项不完整")
+            target = struct.unpack("<I", raw)[0]
+            if target not in starts:
+                break
+            targets.append(target - va)
+            slot += 4
+        result[i] = targets
+    return result
+
+
 def parse_map(map_path: str) -> list[tuple[int, str]]:
     """解析 MSVC .map 文件中所有位于 .text (segment 0001) 的符号。"""
     syms = []
@@ -246,8 +280,12 @@ def main() -> int:
         if is_exact:
             old = known_refs(o_raw, o_va, o_pe, o_rel, orig_names)
             new = known_refs(b_raw, b_va, b_pe, b_rel, built_names)
+            old_tables = jump_tables(orig_data, o_pe, o_raw, o_va, o_rel)
+            new_tables = jump_tables(built_data, b_pe, b_raw, b_va, b_rel)
             if old != new:
                 tag = "已知引用目标不同"
+            elif old_tables != new_tables:
+                tag = "跳转表目标不同"
             else:
                 passed.add(label)
                 tag = "EXACT!"
@@ -258,6 +296,8 @@ def main() -> int:
 
         if diff_filter and is_exact and old != new:
             print(f"  原版引用 {old}\n  重建引用 {new}")
+        if diff_filter and is_exact and old_tables != new_tables:
+            print(f"  原版跳转表 {old_tables}\n  重建跳转表 {new_tables}")
         if diff_filter:
             first_diff = next(
                 (i for i in range(common) if om[i] != bm[i]),

@@ -1,8 +1,9 @@
 """与原版文件无关的 x86 比对回归测试。"""
 
+import struct
 import unittest
 
-from match_report import known_refs, mask_func
+from match_report import jump_tables, known_refs, mask_func
 
 
 class MaskTests(unittest.TestCase):
@@ -37,6 +38,27 @@ class MaskTests(unittest.TestCase):
         pe = {"image_base": 0x400000, "iat_names": {}}
         refs = known_refs(code, 0x401000, pe, set(range(0x1001, 0x1005)), {0x401f50: "callback"})
         self.assertEqual(refs, {1: "callback"})
+
+
+class JumpTableTests(unittest.TestCase):
+    def decode(self, va, offsets, table_delta=0):
+        code = b"\xff\x24\x8d" + struct.pack("<I", va + 12 + table_delta) + b"\x90\xc3"
+        data = code + bytes(3) + b"".join(struct.pack("<I", va + off) for off in offsets)
+        pe = {"image_base": 0x400000,
+              "sections": [{"va": va - 0x400000, "vsz": len(data), "rptr": 0}]}
+        relocs = set(range(va + 12 - pe["image_base"], va + len(data) - pe["image_base"]))
+        return jump_tables(data, pe, code, va, relocs)
+
+    def test_preserve_order_and_duplicates(self):
+        original = self.decode(0x401000, [0, 7, 7, 8])
+        self.assertEqual(original, {0: [0, 7, 7, 8]})
+        self.assertEqual(original, self.decode(0x402000, [0, 7, 7, 8]))
+        self.assertNotEqual(original, self.decode(0x402000, [0, 7, 8, 7]))
+
+    def test_wrong_pointer_and_invalid_destination(self):
+        original = self.decode(0x401000, [0, 7, 7, 8])
+        self.assertNotEqual(original, self.decode(0x401000, [0, 7, 7, 8], 4))
+        self.assertNotEqual(original, self.decode(0x401000, [0, 7, 1, 8]))
 
 
 if __name__ == "__main__":
