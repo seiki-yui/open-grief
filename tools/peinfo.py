@@ -11,6 +11,41 @@ import struct
 import sys
 
 
+def rva_bytes(data, pe, rva, size):
+    """只读取同一节内确实写入文件的字节，拒绝越过节边界或进入未初始化区域。"""
+    for section in pe["sections"]:
+        delta = rva - section["va"]
+        if 0 <= delta and 0 <= size and delta + size <= section["rsz"]:
+            start = section["rptr"] + delta
+            if start + size <= len(data):
+                return data[start:start + size]
+    raise ValueError(f"RVA 0x{rva:x} 的 {size} 字节未完整映射到文件")
+
+
+def highlow_rvas(data, pe):
+    """读取 x86 基址重定位目录，返回每个 HIGHLOW 字段的起始 RVA。"""
+    rva, size = pe["dds"]["BaseReloc"]
+    if not rva and not size:
+        return []
+    buf = rva_bytes(data, pe, rva, size)
+    entries = []
+    offset = 0
+    while offset < size:
+        if offset + 8 > size:
+            raise ValueError("重定位块头不完整")
+        page, length = struct.unpack_from("<II", buf, offset)
+        if length < 8 or length % 4 or offset + length > size:
+            raise ValueError(f"重定位块长度无效，偏移 0x{offset:x}")
+        for (word,) in struct.iter_unpack("<H", buf[offset + 8:offset + length]):
+            kind = word >> 12
+            if kind == 3:
+                entries.append(page + (word & 0xfff))
+            elif kind:
+                raise ValueError(f"不支持的 x86 重定位类型 {kind}")
+        offset += length
+    return entries
+
+
 def parse_pe(data: bytes) -> dict:
     """解析 32 位 PE 文件的核心头信息、节表、Rich Header、导入表、导出表与 Debug 信息。"""
     e_lfanew = struct.unpack_from("<I", data, 0x3C)[0]

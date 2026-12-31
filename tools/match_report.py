@@ -10,7 +10,7 @@ import struct
 import sys
 import tomllib
 
-from peinfo import parse_pe
+from peinfo import highlow_rvas, parse_pe
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ORIG_EXE = os.path.join(ROOT, "orig", "gs_1.1", "ConfigTool.exe")
@@ -42,31 +42,7 @@ TARGET_FUNCS = list(load_targets())
 
 def parse_reloc_rvas(data: bytes, pe_info: dict) -> set[int]:
     """解析 PE BaseReloc 节，返回所有 32 位 HIGHLOW 重定位对应的 RVA 字节偏移集合。"""
-    rva, size = pe_info["dds"]["BaseReloc"]
-    if not rva or not size:
-        return set()
-    reloc_sec = next(
-        (s for s in pe_info["sections"] if s["va"] <= rva < s["va"] + max(s["vsz"], s["rsz"])),
-        None,
-    )
-    if not reloc_sec:
-        return set()
-    off = reloc_sec["rptr"] + (rva - reloc_sec["va"])
-    end = off + size
-    res = set()
-    while off + 8 <= end:
-        page_rva, block_sz = struct.unpack_from("<II", data, off)
-        if block_sz < 8:
-            break
-        cnt = (block_sz - 8) // 2
-        for i in range(cnt):
-            ent = struct.unpack_from("<H", data, off + 8 + i * 2)[0]
-            if (ent >> 12) == 3:  # IMAGE_REL_BASED_HIGHLOW
-                base_rva = page_rva + (ent & 0xFFF)
-                for k in range(4):
-                    res.add(base_rva + k)
-        off += block_sz
-    return res
+    return {rva + i for rva in highlow_rvas(data, pe_info) for i in range(4)}
 
 
 def va_to_bytes(data: bytes, pe_info: dict, va: int, length: int) -> bytes:
