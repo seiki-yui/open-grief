@@ -1,4 +1,5 @@
 ﻿#include "FilePath.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -117,6 +118,17 @@ bool GetFullPath(const char* fileName, char* path, DWORD size)
 {
     DWORD length = GetFullPathNameA(fileName, size, path, NULL);
     return length > 0 && length < size;
+}
+
+// 按同版本程序的资源路径处理推断。字符串保留正斜杠，缓冲区接口沿用系统分隔符。
+void GetFullPath(std::string& path)
+{
+    boost::scoped_array<char> buffer(new char[0xFFFF]);
+    if (GetFullPath(path.c_str(), buffer.get(), 0xFFFF))
+    {
+        path = buffer.get();
+    }
+    std::replace(path.begin(), path.end(), '\\', '/');
 }
 
 // 仅收集匹配的文件名，追加到调用者提供的数组。

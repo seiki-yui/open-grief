@@ -28,6 +28,7 @@ bool SaveBinaryFile(const char* fileName, const void* data, size_t size);
 // 共享工具接口。配置工具不调用这些操作。
 bool BrowseFile(HWND parent, const char* filter, char* path, DWORD size, bool save);
 bool GetFullPath(const char* fileName, char* path, DWORD size);
+void GetFullPath(std::string& path);
 bool GetFileList(const char* pattern, std::vector<std::string>& files);
 std::string GetUserNameString();
 LPTOP_LEVEL_EXCEPTION_FILTER SetExceptionHandler(LPTOP_LEVEL_EXCEPTION_FILTER handler);

@@ -26,6 +26,19 @@ static bool TestPaths()
     GetDirectoryName(path, directory, sizeof(directory));
     CHECK(std::string(directory) + "probe.bin" == path);
     CHECK(CreateDirectoryA("folder.bin", NULL));
+    std::string absolute = path;
+    for (size_t i = 0; i < absolute.size(); ++i)
+    {
+        if (absolute[i] == '\\') absolute[i] = '/';
+    }
+    std::string normalized = ".\\folder.bin/../probe.bin";
+    GetFullPath(normalized);
+    CHECK(normalized == absolute);
+    GetFullPath(normalized);
+    CHECK(normalized == absolute);
+    normalized = path;
+    GetFullPath(normalized);
+    CHECK(normalized == absolute);
     std::vector<std::string> files;
     CHECK(GetFileList("*.bin", files));
     CHECK(files.size() == 1 && files[0] == "probe.bin");
