@@ -14,7 +14,7 @@ const int g_EditCtrlIds[27] = {
 };
 
 // 键盘 DIK 键码显示名表（精确提取自原版 0x00445B18，含 111 项，保留原版拼写 "Delele"）
-static const KeyNameEntry g_KeyNameTable[111] = {
+static KeyNameEntry g_KeyNameTable[111] = {
     { 0x001, "ESC" },
     { 0x002, "1" },
     { 0x003, "2" },
@@ -129,7 +129,7 @@ static const KeyNameEntry g_KeyNameTable[111] = {
 };
 
 // 手柄按键/轴显示名表（精确提取自原版 0x00446AB8，含 50 项）
-static const KeyNameEntry g_PadNameTable[50] = {
+static KeyNameEntry g_PadNameTable[50] = {
     { 0x300, "\x83{\x83^\x83\x93""0" },
     { 0x301, "\x83{\x83^\x83\x93""1" },
     { 0x302, "\x83{\x83^\x83\x93""2" },
@@ -215,7 +215,8 @@ bool CInputEdit::OnPaint(WPARAM /*wParam*/, LPARAM /*lParam*/)
     {
         RECT rc;
         GetClientRect(m_hWnd, &rc);
-        HBRUSH hbr = (GetFocus() == m_hWnd) ? m_hBrushFocus : m_hBrushNormal;
+        HWND hWnd = m_hWnd;
+        HBRUSH hbr = (GetFocus() == hWnd) ? m_hBrushFocus : m_hBrushNormal;
         FillRect(hdc, &rc, hbr);
 
         const char* text = "#D/K";
@@ -239,7 +240,7 @@ bool CInputEdit::OnPaint(WPARAM /*wParam*/, LPARAM /*lParam*/)
         SetBkMode(hdc, TRANSPARENT);
         rc.top += 2;
         DrawTextA(hdc, text, static_cast<int>(strlen(text)), &rc,
-                  DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE | DT_EDITCONTROL);
+                  DT_CENTER | DT_VCENTER | DT_EDITCONTROL | DT_END_ELLIPSIS);
         SelectObject(hdc, oldFont);
         EndPaint(m_hWnd, &ps);
     }

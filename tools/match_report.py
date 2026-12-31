@@ -51,14 +51,14 @@ TARGET_FUNCS = [
     (0x00403230, 218, "CConfigDialog::OnDefault", r"OnDefault@CConfigDialog@@"),
     (0x00403310, 512, "CConfigDialog::OnOK", r"OnOK@CConfigDialog@@"),
     (0x00403510, 21, "CConfigDialog::OnCancel", r"OnCancel@CConfigDialog@@"),
-    (0x00403530, 54, "CConfigDialog::OnClose", r"OnClose@CConfigDialog@@"),
-    (0x00403570, 21, "CConfigDialog::OnDestroy", r"OnDestroy@CConfigDialog@@"),
+    (0x00403530, 51, "CConfigDialog::OnClose", r"OnClose@CConfigDialog@@"),
+    (0x00403570, 22, "CConfigDialog::OnDestroy", r"OnDestroy@CConfigDialog@@"),
     (0x00403610, 428, "WinMain", r"_WinMain@16"),
     (0x00408390, 142, "InitDirectInput", r"InitDirectInput@@YA_NPAUHWND__@@PAUHINSTANCE__@@@Z"),
     (0x00408420, 331, "ReleaseDirectInput", r"ReleaseDirectInput@@YAXXZ"),
     (0x00408570, 188, "InitKeyboard", r"InitKeyboard@@YA_NXZ"),
     (0x00408630, 116, "UpdateGamepads", r"UpdateGamepads@@YAXXZ"),
-    (0x00408720, 361, "IsPadInputPressed", r"IsPadInputPressed@@YA_NHH@Z"),
+    (0x00408720, 361, "IsPadInputPressed", r"CheckPadInput@@YAEPBUDIJOYSTATE@@H@Z"),
     (0x004099A0, 331, "CNativeDialog::DialogProc", r"DialogProc@CNativeDialog@@"),
     (0x00409F90, 372, "CNativeWindow::WindowProc", r"WindowProc@CNativeWindow@@"),
     (0x0040A120, 224, "CNativeWindow::OnMessage", r"OnMessage@CNativeWindow@@"),
@@ -173,9 +173,10 @@ def main() -> int:
             continue
         found_cnt += 1
         b_va = syms[idx][0]
+        next_va = next((va for va, _ in syms[idx + 1 :] if va > b_va), None)
         b_end = (
-            syms[idx + 1][0]
-            if idx + 1 < len(syms)
+            next_va
+            if next_va is not None
             else b_pe["image_base"] + b_pe["sections"][0]["va"] + b_pe["sections"][0]["vsz"]
         )
         b_raw = va_to_bytes(built_data, b_pe, b_va, max(0, b_end - b_va)).rstrip(b"\xCC")

@@ -7,11 +7,13 @@ namespace
     HWND g_hWnd = NULL;
     LPDIRECTINPUT8A g_pDI = NULL;
     LPDIRECTINPUTDEVICE8A g_pKeyboard = NULL;
+    LPDIRECTINPUTDEVICE8A g_pMouse = NULL;
     std::vector<LPDIRECTINPUTDEVICE8A> g_padDevices;
     std::vector<std::string> g_padNames;
     unsigned char g_keyState[256];
     int g_padCount = 0;
     std::vector<DIJOYSTATE> g_padStates;
+    std::vector<int> g_padReserved;
 
     BOOL CALLBACK EnumAxesCallback(const DIDEVICEOBJECTINSTANCEA* pdidoi, VOID* /*pContext*/)
     {
@@ -106,8 +108,8 @@ bool InitKeyboard()
                         "DInput-Error", MB_OK);
             return false;
         }
-        // 0x16 = DISCL_NOWINKEY | DISCL_NONEXCLUSIVE | DISCL_BACKGROUND
-        hr = g_pKeyboard->SetCooperativeLevel(g_hWnd, DISCL_NOWINKEY | DISCL_NONEXCLUSIVE | DISCL_BACKGROUND);
+        // 0x16 = DISCL_NOWINKEY | DISCL_NONEXCLUSIVE | DISCL_FOREGROUND
+        hr = g_pKeyboard->SetCooperativeLevel(g_hWnd, DISCL_NOWINKEY | DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
         if (FAILED(hr))
         {
             // Shift-JIS: "協調レベルの設定に失敗"
@@ -145,6 +147,12 @@ void EnumGamepads()
 
 void ReleaseDirectInput()
 {
+    if (g_pMouse != NULL)
+    {
+        g_pMouse->Unacquire();
+        g_pMouse->Release();
+        g_pMouse = NULL;
+    }
     if (g_pKeyboard != NULL)
     {
         g_pKeyboard->Unacquire();
@@ -162,8 +170,7 @@ void ReleaseDirectInput()
     }
     g_padDevices.clear();
     g_padStates.clear();
-    g_padNames.clear();
-    g_padCount = 0;
+    g_padReserved.clear();
     if (g_pDI != NULL)
     {
         g_pDI->Release();
@@ -222,52 +229,56 @@ std::string GetGamepadName(int index)
     return g_padNames[index];
 }
 
+unsigned char CheckPadInput(const DIJOYSTATE* st, int code)
+{
+    if (code >= 0x300 && code < 0x320)
+    {
+        return st->rgbButtons[code - 0x300];
+    }
+    if (code >= 0 && code < 0x20)
+    {
+        return st->rgbButtons[code];
+    }
+    const float kNegThreshold = -500.0f;
+    const float kPosThreshold = 500.0f;
+    switch (code)
+    {
+    case 0x200: return static_cast<float>(st->lX) > kPosThreshold;
+    case 0x201: return static_cast<float>(st->lY) > kPosThreshold;
+    case 0x202: return static_cast<float>(st->lZ) > kPosThreshold;
+    case 0x203: return static_cast<float>(st->lX) < kNegThreshold;
+    case 0x204: return static_cast<float>(st->lY) < kNegThreshold;
+    case 0x205: return static_cast<float>(st->lZ) < kNegThreshold;
+    case 0x206: return static_cast<float>(st->lRx) > kPosThreshold;
+    case 0x207: return static_cast<float>(st->lRy) > kPosThreshold;
+    case 0x208: return static_cast<float>(st->lRz) > kPosThreshold;
+    case 0x209: return static_cast<float>(st->lRx) < kNegThreshold;
+    case 0x20A: return static_cast<float>(st->lRy) < kNegThreshold;
+    case 0x20B: return static_cast<float>(st->lRz) < kNegThreshold;
+    case 0x20C:
+        if (LOWORD(st->rgdwPOV[0]) == 0xFFFF) return 0;
+        return st->rgdwPOV[0] < 9000 || st->rgdwPOV[0] > 27000;
+    case 0x20D:
+        if (LOWORD(st->rgdwPOV[0]) == 0xFFFF) return 0;
+        return st->rgdwPOV[0] > 0 && st->rgdwPOV[0] < 18000;
+    case 0x20E:
+        if (LOWORD(st->rgdwPOV[0]) == 0xFFFF) return 0;
+        return st->rgdwPOV[0] > 9000 && st->rgdwPOV[0] < 27000;
+    case 0x20F:
+        if (LOWORD(st->rgdwPOV[0]) == 0xFFFF) return 0;
+        return st->rgdwPOV[0] > 18000;
+    default:
+        return 0;
+    }
+}
+
 bool IsPadInputPressed(int padIndex, int code)
 {
     if (padIndex < 0 || padIndex >= g_padCount)
     {
         return false;
     }
-    const DIJOYSTATE& st = g_padStates[padIndex];
-    if (code >= 0x300 && code < 0x320)
-    {
-        return (st.rgbButtons[code - 0x300] & 0x80) != 0;
-    }
-    if (code >= 0 && code < 0x20)
-    {
-        return (st.rgbButtons[code] & 0x80) != 0;
-    }
-    const float kNegThreshold = -500.0f;
-    const float kPosThreshold = 500.0f;
-    switch (code)
-    {
-    case 0x200: return static_cast<float>(st.lX) > kPosThreshold;
-    case 0x201: return static_cast<float>(st.lY) > kPosThreshold;
-    case 0x202: return static_cast<float>(st.lZ) > kPosThreshold;
-    case 0x203: return static_cast<float>(st.lX) < kNegThreshold;
-    case 0x204: return static_cast<float>(st.lY) < kNegThreshold;
-    case 0x205: return static_cast<float>(st.lZ) < kNegThreshold;
-    case 0x206: return static_cast<float>(st.lRx) > kPosThreshold;
-    case 0x207: return static_cast<float>(st.lRy) > kPosThreshold;
-    case 0x208: return static_cast<float>(st.lRz) > kPosThreshold;
-    case 0x209: return static_cast<float>(st.lRx) < kNegThreshold;
-    case 0x20A: return static_cast<float>(st.lRy) < kNegThreshold;
-    case 0x20B: return static_cast<float>(st.lRz) < kNegThreshold;
-    case 0x20C:
-        if (LOWORD(st.rgdwPOV[0]) == 0xFFFF) return false;
-        return st.rgdwPOV[0] < 9000 || st.rgdwPOV[0] > 27000;
-    case 0x20D:
-        if (LOWORD(st.rgdwPOV[0]) == 0xFFFF) return false;
-        return st.rgdwPOV[0] > 0 && st.rgdwPOV[0] < 18000;
-    case 0x20E:
-        if (LOWORD(st.rgdwPOV[0]) == 0xFFFF) return false;
-        return st.rgdwPOV[0] > 9000 && st.rgdwPOV[0] < 27000;
-    case 0x20F:
-        if (LOWORD(st.rgdwPOV[0]) == 0xFFFF) return false;
-        return st.rgdwPOV[0] > 18000;
-    default:
-        return false;
-    }
+    return CheckPadInput(&g_padStates[padIndex], code) != 0;
 }
 
 int GetPressedPadInput(int padIndex)
@@ -276,16 +287,21 @@ int GetPressedPadInput(int padIndex)
     {
         return -1;
     }
+    const DIJOYSTATE* st = &g_padStates[padIndex];
+    if (st == NULL)
+    {
+        return -1;
+    }
     for (int i = 0x300; i <= 0x30F; ++i)
     {
-        if (IsPadInputPressed(padIndex, i))
+        if (i >= 0 && CheckPadInput(st, i))
         {
             return i;
         }
     }
     for (int i = 0x200; i <= 0x210; ++i)
     {
-        if (IsPadInputPressed(padIndex, i))
+        if (i >= 0 && CheckPadInput(st, i))
         {
             return i;
         }

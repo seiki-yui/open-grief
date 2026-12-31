@@ -50,7 +50,7 @@ def compile_and_archive(
             "/c",
             "/MT",
             "/O2",
-            "/EHsc",
+            "/EHs",
             "/GR",
             "/GS",
             "/DBOOST_ALL_NO_LIB",

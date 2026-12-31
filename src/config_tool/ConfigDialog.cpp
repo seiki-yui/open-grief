@@ -47,10 +47,10 @@ void CConfigDialog::ResetKeyDefaults()
 {
     for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
     {
-        m_keyDialog.GetEdit(i).SetValue(-1);
         m_keyDialog.GetEdit(i).SetDeviceType(-1);
-        m_padDialog.GetEdit(i).SetValue(-1);
+        m_keyDialog.GetEdit(i).SetValue(-1);
         m_padDialog.GetEdit(i).SetDeviceType(1);
+        m_padDialog.GetEdit(i).SetValue(-1);
     }
     // P1 默认键盘（方向键 + Z/X/C/A/Q）
     m_keyDialog.GetEdit(0).SetValue(200);   // DIK_UP
@@ -77,14 +77,13 @@ void CConfigDialog::ResetKeyDefaults()
 void CConfigDialog::FocusNextEdit(HWND hCurrent)
 {
     int curId = reinterpret_cast<int>(GetMenu(hCurrent));
-    HWND hParent = GetParent(hCurrent);
     for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
     {
         if (g_EditCtrlIds[i] == curId)
         {
-            HWND hCur = GetDlgItem(hParent, curId);
+            HWND hCur = GetDlgItem(GetParent(hCurrent), curId);
             int nextId = g_EditCtrlIds[(i + 1) % CInputDialog::kTotalBindings];
-            HWND hNext = GetDlgItem(hParent, nextId);
+            HWND hNext = GetDlgItem(GetParent(hCurrent), nextId);
             SetFocus(hNext);
             InvalidateRect(hCur, NULL, FALSE);
             InvalidateRect(hNext, NULL, FALSE);
@@ -312,10 +311,9 @@ bool CConfigDialog::OnDefault(WPARAM /*wParam*/, LPARAM /*lParam*/)
     ResetKeyDefaults();
     InvalidateRect(m_padDialog.GetHandle(), NULL, FALSE);
     InvalidateRect(m_keyDialog.GetHandle(), NULL, FALSE);
-    for (int p = 0; p < 3; ++p)
-    {
-        SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[p]), CB_SETCURSEL, p, 0);
-    }
+    SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[0]), CB_SETCURSEL, 0, 0);
+    SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[1]), CB_SETCURSEL, 1, 0);
+    SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[2]), CB_SETCURSEL, 2, 0);
     return true;
 }
 
@@ -380,16 +378,16 @@ bool CConfigDialog::OnCancel(WPARAM /*wParam*/, LPARAM /*lParam*/)
 
 bool CConfigDialog::OnTabChange(NMHDR* /*pnm*/)
 {
-    LRESULT cur = SendMessageA(m_hTab, TCM_GETCURSEL, 0, 0);
-    if (cur == 0)
+    switch (SendMessageA(m_hTab, TCM_GETCURSEL, 0, 0))
     {
+    case 0:
         if (IsWindow(m_keyDialog.GetHandle())) ShowWindow(m_keyDialog.GetHandle(), SW_SHOW);
         if (IsWindow(m_padDialog.GetHandle())) ShowWindow(m_padDialog.GetHandle(), SW_HIDE);
-    }
-    else if (cur == 1)
-    {
+        break;
+    case 1:
         if (IsWindow(m_keyDialog.GetHandle())) ShowWindow(m_keyDialog.GetHandle(), SW_HIDE);
         if (IsWindow(m_padDialog.GetHandle())) ShowWindow(m_padDialog.GetHandle(), SW_SHOW);
+        break;
     }
     return true;
 }
@@ -410,10 +408,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR lpCmd
         }
     }
 
-    std::string exePath(520, '\0');
-    DWORD len = GetModuleFileNameA(NULL, &exePath[0], static_cast<DWORD>(exePath.size()));
-    size_t pos = exePath.find_last_of("\\/");
-    if (pos == std::string::npos || len == 0)
+    std::string exePath;
+    exePath.resize(520, '\0');
+    GetModuleFileNameA(NULL, &exePath[0], static_cast<DWORD>(exePath.size()));
+    size_t pos = exePath.rfind('\\');
+    if (pos == std::string::npos)
     {
         // Shift-JIS: "カレントディレクトリの取得に失敗しました" / "エラー"
         MessageBoxA(NULL,
