@@ -4,6 +4,7 @@
 仅操作本次启动的测试进程。运行期间请保持手柄连接状态不变。
 """
 
+from contextlib import contextmanager, ExitStack
 import ctypes as ct
 from ctypes import wintypes as wt
 import hashlib
@@ -24,6 +25,8 @@ USER.GetWindowThreadProcessId.argtypes = [wt.HWND, ct.POINTER(wt.DWORD)]
 USER.GetWindowThreadProcessId.restype = wt.DWORD
 USER.GetDlgItem.argtypes = [wt.HWND, ct.c_int]
 USER.GetDlgItem.restype = wt.HWND
+USER.GetWindow.argtypes = [wt.HWND, wt.UINT]
+USER.GetWindow.restype = wt.HWND
 USER.IsWindowEnabled.argtypes = [wt.HWND]
 USER.IsWindowEnabled.restype = wt.BOOL
 USER.SendMessageTimeoutW.argtypes = [
@@ -38,6 +41,7 @@ BM_GETCHECK, BM_SETCHECK = 0x00F0, 0x00F1
 TCM_GETITEMCOUNT, TCM_GETCURSEL = 0x1304, 0x130B
 IDOK, IDCANCEL, IDDEFAULT, IDYES, IDNO = 1, 2, 3, 6, 7
 VOLUME, LABEL, FULLSCREEN, TABS = 1001, 1014, 1008, 1076
+GW_OWNER, MESSAGE_TEXT = 4, 0xffff
 LIMIT = 10
 
 
@@ -57,12 +61,14 @@ class Dialog:
         self.proc = proc
         self.hwnd = self.find(VOLUME, FULLSCREEN, TABS, IDOK)
 
-    def find(self, *controls):
+    def find(self, *controls, modal=False):
         found = []
 
         @WNDENUMPROC
         def visit(window, _):
-            if owner(window) == self.proc.pid and all(USER.GetDlgItem(window, i) for i in controls):
+            if (owner(window) == self.proc.pid
+                    and (not modal or USER.GetWindow(window, GW_OWNER) == self.hwnd)
+                    and all(USER.GetDlgItem(window, i) for i in controls)):
                 found.append(window)
             return True
 
@@ -75,8 +81,9 @@ class Dialog:
             time.sleep(0.04)
         raise RuntimeError(f"在测试进程中找不到控件 {controls}")
 
-    def send(self, control, message, wparam=0, lparam=0):
-        window = USER.GetDlgItem(self.hwnd, control) if control else self.hwnd
+    def send(self, control, message, wparam=0, lparam=0, *, parent=None):
+        parent = parent or self.hwnd
+        window = USER.GetDlgItem(parent, control) if control else parent
         require(window and owner(window) == self.proc.pid, f"控件 {control} 不属于本次测试")
         result = ct.c_size_t()
         if not USER.SendMessageTimeoutW(window, message, wparam, lparam, 2, 3000, ct.byref(result)):
@@ -89,6 +96,31 @@ class Dialog:
         require(button and owner(target) == self.proc.pid and owner(button) == self.proc.pid,
                 f"找不到本次测试的按钮 {cmd}")
         require(USER.PostMessageW(target, WM_COMMAND, cmd, button), f"按钮 {cmd} 消息发送失败")
+
+    def acknowledge_error(self):
+        box = self.find(MESSAGE_TEXT, modal=True)
+        require(not USER.IsWindowEnabled(self.hwnd), "提示框出现时主窗口未禁用")
+        text = []
+        for control in (0, MESSAGE_TEXT):
+            buf = ct.create_unicode_buffer(256)
+            n = self.send(control, WM_GETTEXT, len(buf), ct.addressof(buf), parent=box)
+            require(0 < n < len(buf) - 1, "提示框标题或正文为空或被截断")
+            text.append(buf.value)
+        # 本机单按钮 MessageBox 的“确定”编号是 2。只操作本次提示框中唯一的按钮。
+        buttons = [i for i in (IDOK, IDCANCEL) if USER.GetDlgItem(box, i)]
+        require(len(buttons) == 1, "提示框的确认按钮不唯一")
+        self.send(0, WM_COMMAND, buttons[0], USER.GetDlgItem(box, buttons[0]), parent=box)
+        # EndDialog 会在消息处理函数返回后销毁窗口，连续提示时需等旧句柄失效。
+        deadline = time.monotonic() + LIMIT
+        while owner(box) == self.proc.pid:
+            require(time.monotonic() < deadline, "已确认的提示框未关闭")
+            time.sleep(0.02)
+        return tuple(text)
+
+    def cancel(self, discard):
+        self.command(IDCANCEL)
+        confirm = self.find(IDYES, IDNO, modal=True)
+        self.command(IDYES if discard else IDNO, confirm)
 
     def state(self):
         label = ct.create_unicode_buffer(32)
@@ -118,15 +150,24 @@ def read_files(directory):
                  for name in ("config.dat", "keyconfig.dat"))
 
 
-def exercise(exe, scenario, initial, final):
-    before = read_files(exe.parent)
+@contextmanager
+def launch(exe):
     startup = subprocess.STARTUPINFO()
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = subprocess.SW_HIDE
     proc = subprocess.Popen([str(exe), "/NoMutex"], cwd=exe.parent, startupinfo=startup,
                             stdin=subprocess.DEVNULL)
     try:
-        dialog = Dialog(proc)
+        yield Dialog(proc)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=LIMIT)
+
+
+def exercise(exe, scenario, initial, final):
+    before = read_files(exe.parent)
+    with launch(exe) as dialog:
         start = dialog.wait_for(*initial)
         if scenario == "reset":
             dialog.command(IDDEFAULT)
@@ -137,19 +178,13 @@ def exercise(exe, scenario, initial, final):
             end = dialog.change(*final)
         cancel = scenario == "cancel"
         if cancel or scenario == "resume":
-            dialog.command(IDCANCEL)
-            confirm = dialog.find(IDYES, IDNO)
-            dialog.command(IDYES if cancel else IDNO, confirm)
+            dialog.cancel(cancel)
             if not cancel:
                 dialog.wait_for(*final)
                 require(before == read_files(exe.parent), "拒绝退出时提前保存了设置")
         if not cancel:
             dialog.command(IDOK)
-        code = proc.wait(timeout=LIMIT)
-    finally:
-        if proc.poll() is None:
-            proc.kill()
-            proc.wait(timeout=LIMIT)
+        code = dialog.proc.wait(timeout=LIMIT)
 
     after = read_files(exe.parent)
     require(code == 0, f"进程返回码 {code}")
@@ -171,6 +206,47 @@ def exercise(exe, scenario, initial, final):
             require(bindings[:108] == before[1][:108] and bindings[120:] == before[1][120:],
                     "键盘或手柄的按键映射发生变化")
     return start, end, code, after
+
+
+def exercise_busy(exe, defaults, busy):
+    """仅占用临时副本。两个文件均预置非默认值，使单独写入任一个都可观测。"""
+    config, keys = map(bytearray, defaults)
+    struct.pack_into("<i", config, 4, 64)
+    struct.pack_into("<i", config, 28, 1)
+    struct.pack_into("<i", keys, 9 * 4, 17)
+    exe.with_name("config.dat").write_bytes(config)
+    exe.with_name("keyconfig.dat").write_bytes(keys)
+    before = read_files(exe.parent)
+    require(all(a != b for a, b in zip(before, defaults)), "保存失败的测试样本未区分初始值与默认值")
+    alerts = []
+    with launch(exe) as dialog:
+        start = dialog.wait_for(64, 1)
+        dialog.command(IDDEFAULT)
+        end = dialog.wait_for(100, 0)
+        with ExitStack() as files:
+            for name in busy:
+                # 写入端使用独占打开。保持只读句柄即可模拟文件占用，无需更改权限。
+                files.enter_context(exe.with_name(name).open("rb"))
+            dialog.command(IDOK)
+            for _ in busy:
+                alerts.append(dialog.acknowledge_error())
+            if "config.dat" in busy:
+                require(dialog.wait_for(100, 0) == end, "主设置保存失败后窗口或编辑状态变化")
+            else:
+                dialog.proc.wait(timeout=LIMIT)
+            partial = read_files(exe.parent)
+            expected = tuple(before[i] if name in busy else defaults[i]
+                             for i, name in enumerate(("config.dat", "keyconfig.dat")))
+            require(partial == expected, "保存失败后两个文件的部分写入结果不符")
+        if len(busy) == 2:
+            dialog.cancel(True)
+        elif "config.dat" in busy:
+            dialog.command(IDOK)
+        code = dialog.proc.wait(timeout=LIMIT)
+    after = read_files(exe.parent)
+    require(code == 0, f"进程返回码 {code}")
+    require(after == (defaults if busy == ("config.dat",) else partial), "重试或放弃后的文件内容不符")
+    return start, end, alerts, partial, code, after
 
 
 def compare():
@@ -224,6 +300,22 @@ def compare():
                 require(run[0][-1] == defaults, "恢复默认后的文件与首次保存不同")
             saved = initial if scenario == "cancel" else final
             print(f"{scenario:8s} 存盘音量 {saved[0]:3d}，全屏 {saved[1]}，控件及两个文件一致", flush=True)
+
+        messages = []
+        for busy in (("keyconfig.dat",), ("config.dat",), ("keyconfig.dat", "config.dat")):
+            run = []
+            for exe in programs:
+                try:
+                    run.append(exercise_busy(exe, defaults, busy))
+                except (RuntimeError, subprocess.TimeoutExpired) as error:
+                    raise RuntimeError(f"占用 {busy} / {exe.parent.name}，{error}") from error
+            require(run[0] == run[1], f"占用 {busy} 时，两个版本的错误提示、控件状态或文件不同")
+            alerts = run[0][2]
+            if len(busy) == 1:
+                messages.extend(alerts)
+            else:
+                require(messages[0] != messages[1] and alerts == messages, "两个文件的错误提示或顺序不符")
+            print(f"占用 {'、'.join(busy)} 时，错误提示、窗口状态及两个文件一致", flush=True)
 
 
 if __name__ == "__main__":
