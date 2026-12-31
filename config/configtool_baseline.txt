@@ -37,12 +37,15 @@ WinMain
 InitKeyboard
 UpdateGamepads
 GetGamepadName
+CheckPadInput
 EnumAxesCallback
 CNativeDialog::DialogProc
 CNativeDialog::OnMessage
 CNativeWindow::CNativeWindow
 CNativeWindow::`scalar dtor'
 CNativeWindow::~CNativeWindow
+CNativeWindow::WindowProc
+CNativeWindow::OnMessage
 CNativeWindow::Unsubclass
 windows_file_codecvt::do_in
 windows_file_codecvt::do_out

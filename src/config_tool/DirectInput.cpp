@@ -269,56 +269,65 @@ unsigned char CheckPadInput(const DIJOYSTATE* st, int code)
     {
     case 0x200:
         if (static_cast<float>(st->lX) > 500.0f) return 1;
-        break;
+        return 0;
     case 0x201:
         if (static_cast<float>(st->lY) > 500.0f) return 1;
-        break;
+        return 0;
     case 0x202:
         if (static_cast<float>(st->lZ) > 500.0f) return 1;
-        break;
+        return 0;
     case 0x203:
         if (static_cast<float>(st->lX) < -500.0f) return 1;
-        break;
+        return 0;
     case 0x204:
         if (static_cast<float>(st->lY) < -500.0f) return 1;
-        break;
+        return 0;
     case 0x205:
         if (static_cast<float>(st->lZ) < -500.0f) return 1;
-        break;
+        return 0;
     case 0x206:
         if (static_cast<float>(st->lRx) > 500.0f) return 1;
-        break;
+        return 0;
     case 0x207:
         if (static_cast<float>(st->lRy) > 500.0f) return 1;
-        break;
+        return 0;
     case 0x208:
         if (static_cast<float>(st->lRz) > 500.0f) return 1;
-        break;
+        return 0;
     case 0x209:
         if (static_cast<float>(st->lRx) < -500.0f) return 1;
-        break;
+        return 0;
     case 0x20A:
         if (static_cast<float>(st->lRy) < -500.0f) return 1;
-        break;
+        return 0;
     case 0x20B:
         if (static_cast<float>(st->lRz) < -500.0f) return 1;
-        break;
+        return 0;
     case 0x20C:
-        if (LOWORD(st->rgdwPOV[0]) == 0xFFFF) return 0;
-        if (st->rgdwPOV[0] < 9000) return 1;
-        if (st->rgdwPOV[0] > 27000) return 1;
-        break;
+        if (LOWORD(st->rgdwPOV[0]) != 0xFFFF)
+        {
+            if (st->rgdwPOV[0] < 9000) return 1;
+            if (st->rgdwPOV[0] > 27000) return 1;
+        }
+        return 0;
     case 0x20D:
-        if (LOWORD(st->rgdwPOV[0]) != 0xFFFF && st->rgdwPOV[0] > 0 && st->rgdwPOV[0] < 18000) return 1;
-        break;
+        if (LOWORD(st->rgdwPOV[0]) != 0xFFFF)
+        {
+            if (st->rgdwPOV[0] > 0 && st->rgdwPOV[0] < 18000) return 1;
+        }
+        return 0;
     case 0x20E:
-        if (LOWORD(st->rgdwPOV[0]) != 0xFFFF && st->rgdwPOV[0] > 9000 && st->rgdwPOV[0] < 27000) return 1;
-        break;
+        if (LOWORD(st->rgdwPOV[0]) != 0xFFFF)
+        {
+            if (st->rgdwPOV[0] > 9000 && st->rgdwPOV[0] < 27000) return 1;
+        }
+        return 0;
     case 0x20F:
-        if (LOWORD(st->rgdwPOV[0]) != 0xFFFF && st->rgdwPOV[0] > 18000) return 1;
-        break;
-    default:
-        break;
+        if (LOWORD(st->rgdwPOV[0]) != 0xFFFF)
+        {
+            if (st->rgdwPOV[0] > 18000) return 1;
+        }
+        return 0;
     }
     return 0;
 }

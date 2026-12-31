@@ -47,8 +47,9 @@ bool CNativeWindow::OnMessage(HWND /*hWnd*/, UINT msg, WPARAM wParam, LPARAM lPa
         std::map<UINT, std::map<UINT, NotifyHandler> >::iterator it = m_notifyMap.find(pnm->idFrom);
         if (it != m_notifyMap.end())
         {
-            std::map<UINT, NotifyHandler>::iterator it2 = it->second.find(pnm->code);
-            if (it2 != it->second.end())
+            std::map<UINT, NotifyHandler>& handlers = it->second;
+            std::map<UINT, NotifyHandler>::iterator it2 = handlers.find(pnm->code);
+            if (it2 != handlers.end())
             {
                 handled = it2->second(pnm);
             }
@@ -93,35 +94,21 @@ bool CNativeWindow::Unsubclass()
 LRESULT CALLBACK CNativeWindow::WindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     LRESULT result = 0;
-    if (msg == WM_SYSCOMMAND)
+    if ((msg == WM_SYSCOMMAND && wParam == SC_MINIMIZE) ||
+        (msg == WM_ACTIVATE && wParam == 0) ||
+        (msg == WM_SHOWWINDOW && wParam == 0))
     {
-        if (wParam == SC_MINIMIZE)
-        {
-            SetFocus(NULL);
-        }
-    }
-    else if (msg == WM_ACTIVATE)
-    {
-        if (wParam == 0)
-        {
-            SetFocus(NULL);
-        }
-    }
-    else if (msg == WM_SHOWWINDOW)
-    {
-        if (wParam == 0)
-        {
-            SetFocus(NULL);
-        }
+        SetFocus(NULL);
     }
 
     std::map<HWND, CNativeWindow*>& wmap = GetWindowMap();
     std::map<HWND, CNativeWindow*>::iterator it = wmap.find(hWnd);
+    bool handled = false;
     if (it != wmap.end())
     {
         WNDPROC prev = it->second->m_prevWndProc;
         it->second->m_notifyResult = 0;
-        bool handled = it->second->OnMessage(hWnd, msg, wParam, lParam, &result);
+        handled = it->second->OnMessage(hWnd, msg, wParam, lParam, &result);
 
         it = wmap.find(hWnd);
         if (it != wmap.end())
@@ -145,22 +132,18 @@ LRESULT CALLBACK CNativeWindow::WindowProc(HWND hWnd, UINT msg, WPARAM wParam, L
                 return reinterpret_cast<LRESULT>(it->second->m_hBrush);
             }
 
-            if (!handled)
+            if (!handled && prev != NULL)
             {
-                if (prev != NULL)
-                {
-                    return CallWindowProcA(prev, hWnd, msg, wParam, lParam);
-                }
-                return DefWindowProcA(hWnd, msg, wParam, lParam);
+                return CallWindowProcA(prev, hWnd, msg, wParam, lParam);
             }
         }
-        else if (!handled)
-        {
-            return DefWindowProcA(hWnd, msg, wParam, lParam);
-        }
-        return (msg != WM_CREATE) ? result : 0;
     }
-    return DefWindowProcA(hWnd, msg, wParam, lParam);
+
+    if (!handled)
+    {
+        return DefWindowProcA(hWnd, msg, wParam, lParam);
+    }
+    return (msg != WM_CREATE) ? result : 0;
 }
 
 CNativeDialog::CNativeDialog()
