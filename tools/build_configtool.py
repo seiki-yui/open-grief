@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""使用原生 MSVC 10.0 RTM + Boost 1.47.0 编译链接 ConfigTool.exe 并自动比对。
+"""使用原生 MSVC 10.0 RTM + Boost 1.47.0 beta 1 编译链接 ConfigTool.exe 并自动比对。
 
 用法：
     python tools/build_configtool.py
@@ -99,6 +99,8 @@ def main() -> int:
             "/Oi",
             "/Oy-",
             "/GL",
+            "/Zi",
+            f"/Fd{os.path.join(obj_dir, 'vc100.pdb')}",
             "/Gy",
             "/GR",
             "/EHsc",
@@ -120,6 +122,9 @@ def main() -> int:
         link,
         "/nologo",
         "/LTCG",
+        "/DEBUG",
+        "/INCREMENTAL:NO",
+        f"/PDB:{os.path.join(ROOT, 'build', 'ConfigTool.pdb')}",
         "/MANIFEST:NO",
         "/SUBSYSTEM:WINDOWS",
         "/OPT:REF",
@@ -159,9 +164,9 @@ def main() -> int:
         [sys.executable, os.path.join(ROOT, "tools", "compare_exe.py"), orig_exe, out_exe],
         text=True,
     ).returncode
-    # 即使尚未逐字节一致，构建本身仍视为成功并打印 diff 供迭代
+    # 返回 1 表示尚未逐字节一致，其他错误须中止本次验证。
     print(f"(compare_exe 返回码: {cmp_rc})")
-    return 0
+    return 0 if cmp_rc in (0, 1) else cmp_rc
 
 
 if __name__ == "__main__":
