@@ -96,18 +96,24 @@ class ReadonlyTests(unittest.TestCase):
 
     def test_unexplained_targets_rejected(self):
         self.pairs.add(0x450, 0x460)
-        check_targets(self.pairs, (0x100, 0x200), self.ranges, [], (0x400, 0x500))
+        with self.assertRaisesRegex(ValueError, "对应记录"):
+            check_targets(self.pairs, (0x100, 0x200), self.ranges, [])
+        records = [((0x450, 8), (0x460, 8))]
+        check_targets(self.pairs, (0x100, 0x200), self.ranges, [], records)
+        self.pairs.add(0x454, 0x454)
+        with self.assertRaisesRegex(ValueError, "偏移不同"):
+            check_targets(self.pairs, (0x100, 0x200), self.ranges, [], records)
         for x, y in ((0x230, 0x270), (0x490, 0x350)):
             pairs = AddressPairs()
             pairs.add(x, y)
             with self.assertRaisesRegex(ValueError, "对应记录"):
-                check_targets(pairs, (0x100, 0x200), self.ranges, [], (0x400, 0x500))
+                check_targets(pairs, (0x100, 0x200), self.ranges, [], records)
 
     def test_same_address_cannot_hide_changed_throw_reference(self):
         records = [((0x210, 28), (0x240, 28)), ((0x240, 28), (0x210, 28))]
         self.pairs.add(0x214, 0x214)
         with self.assertRaisesRegex(ValueError, "偏移不同"):
-            check_targets(self.pairs, (0x100, 0x200), self.ranges, records, (0x400, 0x500))
+            check_targets(self.pairs, (0x100, 0x200), self.ranges, records)
 
 
 if __name__ == "__main__":

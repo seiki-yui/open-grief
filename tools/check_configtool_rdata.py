@@ -104,24 +104,22 @@ def layout(image):
     return lo, dbg, rsds, seh, count, start, end, hi, lo + section["rsz"]
 
 
-def check_targets(pairs, code_bounds, ranges, records, bss):
+def check_targets(pairs, code_bounds, ranges, records, zero_records=()):
     """防止未命名的常量、表项或成员被错误地指向另一块数据。"""
     check_code_offsets(pairs, code_bounds, ranges)
-    mapped = {x + off: y + off for (x, size), (y, _) in records for off in range(size)}
+    mapped = {x + off: y + off for (x, size), (y, _) in (*records, *zero_records) for off in range(size)}
     old_records = set(mapped.values())
     for x, y in pairs.forward.items():
         if x in mapped or y in old_records:
             if mapped.get(x) != y:
-                raise ValueError(f"异常记录内部引用 0x{x:08x} / 0x{y:08x} 偏移不同")
+                raise ValueError(f"记录内部引用 0x{x:08x} / 0x{y:08x} 偏移不同")
             continue
         if x == y or code_bounds[0] <= x < code_bounds[1]:
-            continue
-        if bss[0] <= x < bss[1] and bss[0] <= y < bss[1]:
             continue
         raise ValueError(f"非代码目标 0x{x:08x} / 0x{y:08x} 缺少对应记录")
 
 
-def check_rdata(original, built, pairs, ranges, symbols):
+def check_rdata(original, built, pairs, ranges, symbols, zero_records=()):
     plan = layout(original)
     if layout(built) != plan:
         raise ValueError("只读节位置不同，请先使用 --original-boost-path 构建")
@@ -150,9 +148,7 @@ def check_rdata(original, built, pairs, ranges, symbols):
         total += len(fields)
         moved += sum(built.integer(x + i) != original.integer(y + i) for i in fields)
         link_table(original, built, pairs, y, x, n)
-    data = next(s for s in built.pe["sections"] if s["name"] == ".data")
-    base = built.pe["image_base"] + data["va"]
-    check_targets(pairs, built.bounds(".text"), ranges, records, (base + data["rsz"], base + data["vsz"]))
+    check_targets(pairs, built.bounds(".text"), ranges, records, zero_records)
     print(f"SafeSEH {count} 个入口、{functions} 份 FuncInfo、{throws} 份 ThrowInfo 通过，"
           f"异常区间共 {end - start:,} B")
     print(f"只读节 {hi - lo:,} B 结构检查通过，核对 {total:,} 处 HIGHLOW，其中 {moved} 处目标地址变化。"

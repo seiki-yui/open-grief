@@ -1540,9 +1540,15 @@ address,size,zone,name,mangled,status
 0x0044766c,4,stl,std::locale::id::_Id_cnt,?_Id_cnt@id@locale@std@@0HA,data
 0x00448798,60,app,g_Config,?g_Config@@3UConfigData@@A,data
 0x004487d8,4,app,CNativeDialog::s_pendingDialog,?s_pendingDialog@CNativeDialog@@1PAV1@A,data
+0x004487dc,4,boost,ConfigDialog errno_ecat,,local
+0x004487e0,4,boost,ConfigDialog native_ecat,,local
+0x004487f0,4,boost,ConfigDialog posix_category,,local
 0x004487f8,5284,app,CConfigDialog,,local
 0x00449ca0,360,app,g_input,?g_input@@3VCDirectInput@@A,data
+0x00449e08,4,boost,FilePath errno_ecat,,local
+0x00449e0c,4,boost,FilePath native_ecat,,local
 0x00449e10,272,app,g_modulePath,?g_modulePath@@3UCModulePath@@A,data
+0x00449f20,4,boost,FilePath posix_category,,local
 0x00449f24,4,stl,std::_Facetptr<numpunct<char> >::_Psave,?_Psave@?$_Facetptr@V?$numpunct@D@std@@@std@@2PBVfacet@locale@2@B,data
 0x00449f28,16,app,CNativeWindow::s_windowMap,,local
 0x00449f38,4,app,CNativeWindow::s_windowMap guard,,local
@@ -1551,5 +1557,8 @@ address,size,zone,name,mangled,status
 0x00449f48,8,boost,bad_alloc ep,?ep@?1???$get_static_exception_object@Ubad_alloc_@exception_detail@boost@@@exception_detail@boost@@YA?AVexception_ptr@2@XZ@4V32@A,data
 0x00449f50,4,boost,bad_alloc ep guard,??_B?1???$get_static_exception_object@Ubad_alloc_@exception_detail@boost@@@exception_detail@boost@@YA?AVexception_ptr@1@XZ@51,data
 0x00449f54,8,boost,bad_exception static ep,?e@?$exception_ptr_static_exception_object@Ubad_exception_@exception_detail@boost@@@exception_detail@boost@@2Vexception_ptr@3@B,data
+0x00449f5c,4,stl,std::num_put<char>::id,?id@?$num_put@DV?$ostreambuf_iterator@DU?$char_traits@D@std@@@std@@@std@@2V0locale@2@A,data
 0x00449f60,4,stl,std::numpunct<char>::id,?id@?$numpunct@D@std@@2V0locale@2@A,data
 0x00449f64,8,boost,bad_alloc static ep,?e@?$exception_ptr_static_exception_object@Ubad_alloc_@exception_detail@boost@@@exception_detail@boost@@2Vexception_ptr@3@B,data
+0x00449f6c,4,crt,__debugger_hook_dummy,__debugger_hook_dummy,data
+0x00449f70,4,crt,___piob,___piob,data

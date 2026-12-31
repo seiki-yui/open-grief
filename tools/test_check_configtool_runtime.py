@@ -1,11 +1,13 @@
 """全代码段检查的合成反例。只操作内存中的短字节串。"""
 
+from contextlib import redirect_stdout
+import io
 import struct
 import unittest
 
 from check_configtool_runtime import (
     AddressPairs, Interval, check_code_offsets, exception_tables, find_candidates,
-    link_table, literals, offsets, operands, resolve,
+    link_table, literals, offsets, operands, resolve, zero_fill_records,
 )
 from test_check_ltcg import image, pointer
 
@@ -83,6 +85,61 @@ class RuntimeTest(unittest.TestCase):
         self.new.data[0x230] = 1
         with self.assertRaisesRegex(ValueError, "非指针"):
             link_table(self.old, self.new, self.pairs, 0x230, 0x230, 8)
+
+
+class ZeroFillTest(unittest.TestCase):
+    def setUp(self):
+        self.old, self.new = image(), image()
+        for img in (self.old, self.new):
+            img.pe["sections"][2]["vsz"] = 0x200
+        self.before = [(0x420, 16, "named")]
+        self.after = [(0x450, 16, "named")]
+        self.locals = [(0x440, 16, "local", "")]
+
+    def compare(self, refs):
+        pairs = AddressPairs()
+        for x, y in refs:
+            pairs.add(x, y)
+        with redirect_stdout(io.StringIO()):
+            return zero_fill_records(self.old, self.new, pairs, self.before, self.after, self.locals)
+
+    def test_local_inferred_from_member_and_named_from_map(self):
+        refs = [(0x454, 0x424), (0x474, 0x444), (0x47c, 0x44c), (0x490, 0x490)]
+        self.assertEqual(self.compare(refs), [((0x450, 16), (0x420, 16)), ((0x470, 16), (0x440, 16))])
+
+    def test_conflicting_members_and_same_address(self):
+        for ref in ((0x478, 0x44c), (0x454, 0x428), (0x450, 0x450), (0x420, 0x420)):
+            with self.subTest(ref=ref), self.assertRaisesRegex(ValueError, "成员偏移"):
+                self.compare([(0x474, 0x444), ref])
+
+    def test_overlap_in_either_image(self):
+        with self.assertRaisesRegex(ValueError, "重建补零区重叠"):
+            self.compare([(0x45c, 0x444)])
+        self.locals = [(0x42c, 8, "local", "")]
+        with self.assertRaisesRegex(ValueError, "原版补零区对象重叠"):
+            self.compare([(0x470, 0x42c)])
+
+    def test_out_of_bounds_or_missing_local(self):
+        for refs in ([], [(0x400, 0x444)], [(0x4fc, 0x444)]):
+            with self.subTest(refs=refs), self.assertRaises(ValueError):
+                self.compare(refs)
+        self.after = [(0x3f8, 16, "named")]
+        with self.assertRaisesRegex(ValueError, "超出补零区"):
+            self.compare([(0x474, 0x444)])
+
+    def test_unknown_targets_must_not_move(self):
+        for ref in ((0x490, 0x480), (0x490, 0x380), (0x380, 0x490)):
+            with self.subTest(ref=ref), self.assertRaisesRegex(ValueError, "缺少对应对象"):
+                self.compare([(0x474, 0x444), ref])
+
+    def test_different_zero_fill_boundaries(self):
+        self.new.pe["sections"][2]["rsz"] += 4
+        with self.assertRaisesRegex(ValueError, "边界"):
+            self.compare([(0x474, 0x444)])
+
+    def test_missing_named_object_reference(self):
+        with self.assertRaisesRegex(ValueError, "named 缺少补零区引用"):
+            self.compare([(0x474, 0x444)])
 
 
 if __name__ == "__main__":

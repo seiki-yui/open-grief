@@ -275,11 +275,13 @@ def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False, *, full_text=
     if passed != len(old) or errors:
         return False
     if full_text or rdata:
-        from check_configtool_runtime import check_runtime
+        from check_configtool_runtime import check_runtime, zero_fill_records
         pairs, ranges = check_runtime(original, built, old, new, mapping, syms, anchor, rtti, detail)
+        zero_records = zero_fill_records(original, built, pairs, old_objects, new_objects,
+                                         list(mr.load_targets("local")), detail)
         if rdata:
             from check_configtool_rdata import check_rdata
-            check_rdata(original, built, pairs, ranges, mr.parse_map(map_path, ("0002",)))
+            check_rdata(original, built, pairs, ranges, mr.parse_map(map_path, ("0002",)), zero_records)
     return True
 
 

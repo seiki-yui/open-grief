@@ -233,6 +233,68 @@ def check_code_offsets(pairs, bounds, ranges):
                 raise ValueError(f"0x{x:08x} 的代码引用在原版区间内偏移不同")
 
 
+def zero_fill_bounds(image):
+    """只取 .data 在内存中补零的尾部，不把磁盘对齐区当作可任意移动的空间。"""
+    section = next(s for s in image.pe["sections"] if s["name"] == ".data")
+    start = image.pe["image_base"] + section["va"]
+    return start + section["rsz"], start + section["vsz"]
+
+
+def zero_fill_records(original, built, pairs, old_objects, new_objects, locals_, detail=False):
+    """合并 MAP 对象和内部静态对象，核对整个代码段对补零区的引用。"""
+    lo, hi = zero_fill_bounds(original)
+    if (lo, hi) != zero_fill_bounds(built) or lo > hi:
+        raise ValueError(".data 补零区边界不同或无效")
+    objects = []
+    for (y, size, name), (x, other, label) in zip(old_objects, new_objects, strict=True):
+        if (size, name) != (other, label):
+            raise ValueError(f"{name} 的对象声明不同")
+        if (y < hi and lo < y + size) or (x < hi and lo < x + size):
+            objects.append((x, y, size, name))
+    original_refs = sorted(pairs.reverse)
+    for y, size, name, _ in locals_:
+        # 内部对象不见于 MAP。由任一成员推得基址，再对全区全部成员逐一复核。
+        ref = next((a for a in original_refs if y <= a < y + size), None)
+        if ref is None:
+            raise ValueError(f"{name} 缺少可定位的补零区引用")
+        objects.append((pairs.reverse[ref] - (ref - y), y, size, name))
+
+    records = []
+    members = {}
+    for x, y, size, name in sorted(objects, key=lambda obj: obj[1]):
+        if size <= 0 or not (lo <= x <= hi - size and lo <= y <= hi - size):
+            raise ValueError(f"{name} 超出补零区")
+        for i in range(size):
+            if x + i in members:
+                raise ValueError(f"{name} 在重建补零区重叠")
+            members[x + i] = y + i
+        records.append(((x, size), (y, size)))
+        if detail:
+            print(f"{y:08x} {x:08x} {size:4d} {name}")
+    targets = set(members.values())
+    if len(targets) != len(members):
+        raise ValueError("原版补零区对象重叠")
+
+    total = moved = known = 0
+    for x, y in pairs.forward.items():
+        if not (lo <= x < hi or lo <= y < hi):
+            continue
+        total += 1
+        moved += x != y
+        if x in members or y in targets:
+            if members.get(x) != y:
+                raise ValueError(f"补零区对象或成员偏移不同，0x{x:08x} / 0x{y:08x}")
+            known += 1
+        elif x != y:
+            raise ValueError(f"补零区目标 0x{x:08x} / 0x{y:08x} 缺少对应对象")
+    for _, y, size, name in objects:
+        if not any(y <= addr < y + size for addr in original_refs):
+            raise ValueError(f"{name} 缺少补零区引用")
+    print(f"补零区 {total} 个不同目标中，{known} 个归入 {len(objects)} 个对象，"
+          f"其中 {moved} 个发生位移。其余 {total - known} 个目标均同址。")
+    return records
+
+
 def check_runtime(original, built, old, new, mapping, symbols, anchor, rtti, detail=False):
     pairs = AddressPairs()
     for a, b in mapping.items():
