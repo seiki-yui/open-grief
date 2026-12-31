@@ -2,7 +2,11 @@
 
 将《Grief Syndrome》（黄昏小圆）1.1 原版程序及配套 `ConfigTool.exe` 进行**原生编译、原生链接、逐字节对齐（Byte Matching）**的人类可读 C++ 反编译，并在一期完工后探索 Web 平台移植与联机/MOD 扩展。
 
+> **本项目使用AI辅助开发。**
+
 > **版权声明**：本仓库不包含任何原版游戏可执行文件、资源包（`.dat`）、音乐、美术素材或微软工具链安装包。使用本仓库构建与校验时，请自行准备正版游戏文件并放入 `orig/` 目录（可通过 [orig/checksums.sha256](orig/checksums.sha256) 核验完整性）。
+>
+> **开发者与 AI Agent 交接入口**：完整二进制体检数据、已验证工具链路径、踩坑记录与当前进度请优先阅读 [AGENTS.md](AGENTS.md)。
 
 ---
 
@@ -55,7 +59,7 @@ OpenGrief/
 
 - [cirno-labs/th06](https://github.com/cirno-labs/th06) — 东方红魔乡逐字节匹配反编译（工程工作流与验证思路参考）
 - [Ritosa2333/eagler-touhou/ 东方 Online 计划](https://github.com/Ritosa2333/eagler-touhou/)
-- [phys-winner/pc_decomp_gs/ 黄昏小圆安卓移植](https://github.com/phys-winner/pc_decomp_gs/)
+- [phys-winner/pc_decomp_gs/](https://github.com/phys-winner/pc_decomp_gs/) — 黄昏小圆安卓移植
 - [Homukyo Studio](https://github.com/GriefSyndromeModderTools)
 
 ---
