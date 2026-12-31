@@ -143,7 +143,7 @@ void EnumGamepads()
     DIJOYSTATE empty;
     memset(&empty, 0, sizeof(empty));
     g_padStates.clear();
-    g_padStates.insert(g_padStates.begin(), g_padCount, empty);
+    g_padStates.resize(g_padCount, empty);
 }
 
 void ReleaseDirectInput()
@@ -291,7 +291,7 @@ int GetPressedPadInput(int padIndex)
     {
         return -1;
     }
-    for (int i = 0x300; i <= 0x30F; ++i)
+    for (int i = 0x300; i < 0x310; ++i)
     {
         if (i >= 0 && CheckPadInput(st, i))
         {

@@ -284,13 +284,12 @@ CInputDialog::~CInputDialog()
 bool CInputDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
     ImmAssociateContext(m_hWnd, NULL);
-    for (int i = 0; i < kTotalBindings; ++i)
+    for (unsigned int i = 0; i < kTotalBindings; ++i)
     {
-        HWND hCtrl = GetDlgItem(m_hWnd, g_EditCtrlIds[i]);
-        m_edits[i].Subclass(hCtrl);
+        m_edits[i].Subclass(GetDlgItem(m_hWnd, g_EditCtrlIds[i]));
         m_idToEdit[g_EditCtrlIds[i]] = &m_edits[i];
-        m_hwndToEdit[hCtrl] = &m_edits[i];
-        ImmAssociateContext(hCtrl, NULL);
+        m_hwndToEdit[GetDlgItem(m_hWnd, g_EditCtrlIds[i])] = &m_edits[i];
+        ImmAssociateContext(m_edits[i].GetHandle(), NULL);
     }
     return true;
 }

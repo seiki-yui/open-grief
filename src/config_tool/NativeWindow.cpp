@@ -9,12 +9,12 @@ std::map<HWND, CNativeWindow*>& CNativeWindow::GetWindowMap()
 }
 
 CNativeWindow::CNativeWindow()
-    : m_hWnd(NULL)
-    , m_prevWndProc(NULL)
-    , m_dlgCode(0x84)
-    , m_notifyResult(0)
-    , m_hBrush(NULL)
 {
+    m_hWnd = NULL;
+    m_prevWndProc = NULL;
+    m_dlgCode = 0x84;
+    m_notifyResult = 0;
+    m_hBrush = NULL;
 }
 
 CNativeWindow::~CNativeWindow()
@@ -71,8 +71,8 @@ bool CNativeWindow::Subclass(HWND hWnd)
     }
     m_hWnd = hWnd;
     GetWindowMap()[hWnd] = this;
-    m_prevWndProc = reinterpret_cast<WNDPROC>(
-        SetWindowLongA(hWnd, GWL_WNDPROC, reinterpret_cast<LONG>(WindowProc)));
+    m_prevWndProc = reinterpret_cast<WNDPROC>(GetWindowLongA(m_hWnd, GWL_WNDPROC));
+    SetWindowLongA(m_hWnd, GWL_WNDPROC, reinterpret_cast<LONG>(WindowProc));
     return true;
 }
 
@@ -160,6 +160,8 @@ LRESULT CALLBACK CNativeWindow::WindowProc(HWND hWnd, UINT msg, WPARAM wParam, L
 
 CNativeDialog::CNativeDialog()
 {
+    m_hWnd = NULL;
+    m_prevWndProc = NULL;
 }
 
 CNativeDialog::~CNativeDialog()
