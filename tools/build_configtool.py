@@ -42,18 +42,24 @@ def main() -> int:
 
     orig_exe = os.path.join(ROOT, tcfg["original_exe"])
     res_path = os.path.join(ROOT, "build", "ConfigTool.res")
+    manifest_path = os.path.join(ROOT, "build", "ConfigTool.manifest")
     obj_dir = os.path.join(ROOT, "build", "obj_configtool")
     out_exe = os.path.join(ROOT, "build", "ConfigTool.exe")
     os.makedirs(obj_dir, exist_ok=True)
 
-    # 若 .res 不存在，自动从原版 .rsrc 提取
-    if not os.path.exists(res_path):
-        r = subprocess.run(
-            [sys.executable, os.path.join(ROOT, "tools", "rsrc.py"), orig_exe, res_path],
-            text=True,
-        )
-        if r.returncode != 0:
-            return r.returncode
+    # 提取不含 RT_MANIFEST 的 .res 与独立的 .manifest（还原 link + mt.exe 原生流程）
+    r = subprocess.run(
+        [sys.executable, os.path.join(ROOT, "tools", "rsrc.py"), "--no-manifest", orig_exe, res_path],
+        text=True,
+    )
+    if r.returncode != 0:
+        return r.returncode
+    r = subprocess.run(
+        [sys.executable, os.path.join(ROOT, "tools", "rsrc.py"), "--extract-manifest", orig_exe, manifest_path],
+        text=True,
+    )
+    if r.returncode != 0:
+        return r.returncode
 
     src_dir = os.path.join(ROOT, tcfg["src_dir"])
     sources = sorted(glob.glob(os.path.join(src_dir, "*.cpp")))
@@ -63,6 +69,11 @@ def main() -> int:
 
     cl = os.path.join(tc["msvc_bin"], "cl.exe")
     link = os.path.join(tc["msvc_bin"], "link.exe")
+    mt = os.path.join(tc["winsdk_bin"], "mt.exe")
+
+    # 清理旧 .obj 避免合并/重命名 TU 后残留
+    for old_obj in glob.glob(os.path.join(obj_dir, "*.obj")):
+        os.remove(old_obj)
 
     objs = []
     for src in sources:
@@ -95,6 +106,7 @@ def main() -> int:
         link,
         "/nologo",
         "/LTCG",
+        "/MANIFEST:NO",
         "/SUBSYSTEM:WINDOWS",
         "/OPT:REF",
         "/OPT:ICF",
@@ -104,6 +116,8 @@ def main() -> int:
         f"/OUT:{out_exe}",
         *objs,
         res_path,
+        "dinput8.lib",
+        "dxguid.lib",
         "kernel32.lib",
         "user32.lib",
         "gdi32.lib",
@@ -112,6 +126,16 @@ def main() -> int:
     ]
     print(f"链接: {os.path.relpath(out_exe, ROOT)}")
     r = subprocess.run(cmd_link, env=env, text=True)
+    if r.returncode != 0:
+        return r.returncode
+
+    # 使用 Windows SDK 7.1 mt.exe 嵌入 Manifest，还原原版 .rsrc 头部版本与尾部填充
+    print(f"嵌入 Manifest: {os.path.relpath(manifest_path, ROOT)}")
+    r = subprocess.run(
+        [mt, "-nologo", "-manifest", manifest_path, f"-outputresource:{out_exe};1"],
+        env=env,
+        text=True,
+    )
     if r.returncode != 0:
         return r.returncode
 

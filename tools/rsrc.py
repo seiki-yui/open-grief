@@ -232,10 +232,29 @@ def main() -> int:
             print(text)
         return 0
 
-    data = open(sys.argv[1], "rb").read()
-    items = list(iter_resources(data))
-    write_res(sys.argv[2], items)
-    print(f"已写出 {len(items)} 个资源至 {sys.argv[2]}")
+    if sys.argv[1] == "--extract-manifest":
+        if len(sys.argv) < 4:
+            print("用法: python tools/rsrc.py --extract-manifest <输入EXE> <输出.manifest>")
+            return 1
+        data = open(sys.argv[2], "rb").read()
+        for typ, name, _lang, raw in iter_resources(data):
+            if typ == 24:
+                with open(sys.argv[3], "wb") as f:
+                    f.write(raw)
+                print(f"已导出 RT_MANIFEST (name={name}, {len(raw)} 字节) 至 {sys.argv[3]}")
+                return 0
+        print("错误: 未找到 RT_MANIFEST 资源")
+        return 1
+
+    no_manifest = "--no-manifest" in sys.argv[1:]
+    pos_args = [a for a in sys.argv[1:] if a != "--no-manifest"]
+    if len(pos_args) < 2:
+        print(__doc__.strip())
+        return 1
+    data = open(pos_args[0], "rb").read()
+    items = [it for it in iter_resources(data) if not (no_manifest and it[0] == 24)]
+    write_res(pos_args[1], items)
+    print(f"已写出 {len(items)} 个资源至 {pos_args[1]}" + (" (不含 RT_MANIFEST)" if no_manifest else ""))
     return 0
 
 

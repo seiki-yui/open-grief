@@ -42,3 +42,5 @@ desktop.ini
 .vscode/
 *.user
 *.suo
+__pycache__/
+*.pyc
