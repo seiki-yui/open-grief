@@ -1,6 +1,7 @@
 ﻿#include <windows.h>
 #include <objbase.h>
 #include <cstring>
+#include <map>
 #include <boost/filesystem.hpp>
 #include <boost/exception_ptr.hpp>
 #include "ConfigDialog.h"
