@@ -3,7 +3,7 @@
 import struct
 import unittest
 
-from match_report import jump_tables, known_refs, mask_func
+from match_report import input_format, jump_tables, known_refs, mask_func, read_initialized
 
 
 class MaskTests(unittest.TestCase):
@@ -38,6 +38,44 @@ class MaskTests(unittest.TestCase):
         pe = {"image_base": 0x400000, "iat_names": {}}
         refs = known_refs(code, 0x401000, pe, set(range(0x1001, 0x1005)), {0x401f50: "callback"})
         self.assertEqual(refs, {1: "callback"})
+
+
+class DataTests(unittest.TestCase):
+    def test_member_offsets(self):
+        def refs(base, offset):
+            code = b"\xa1" + struct.pack("<I", base + offset) + b"\xc3"
+            pe = {"image_base": 0x400000, "iat_names": {}}
+            return known_refs(code, 0x401000, pe, set(range(0x1001, 0x1005)),
+                              {}, [(base, 0x154, "input")])
+
+        self.assertEqual(refs(0x440000, 8), {1: "input+0x8"})
+        self.assertEqual(refs(0x440000, 8), refs(0x450000, 8))
+        self.assertNotEqual(refs(0x440000, 8), refs(0x450000, 12))
+        self.assertEqual(refs(0x440000, 0x154), {})
+
+    def decode(self, va, guid, offset=4, count=2):
+        data = struct.pack("<6I", 24, 16, 2, 20, count, va + 24)
+        data += struct.pack("<4I", va + 56, offset, 3, 0)
+        data += struct.pack("<4I", 0, 12, 12, 0) + guid
+        pe = {"image_base": 0x400000,
+              "sections": [{"va": va - 0x400000, "rsz": len(data), "rptr": 0}]}
+        return input_format(data, pe, va)
+
+    def test_format_relocation_and_identity(self):
+        sample = self.decode(0x410000, bytes(16))
+        self.assertEqual(sample, self.decode(0x420000, bytes(16)))
+        self.assertIsNone(sample[2][1][0])
+        self.assertNotEqual(sample, self.decode(0x410000, bytes(range(16))))
+        self.assertNotEqual(sample, self.decode(0x410000, bytes(16), offset=8))
+
+    def test_truncated_table(self):
+        with self.assertRaises(ValueError):
+            self.decode(0x410000, bytes(16), count=4)
+
+    def test_uninitialized_tail(self):
+        pe = {"image_base": 0x400000, "sections": [{"va": 0x1000, "rsz": 4, "rptr": 0}]}
+        with self.assertRaises(ValueError):
+            read_initialized(bytes(16), pe, 0x401002, 4)
 
 
 class JumpTableTests(unittest.TestCase):

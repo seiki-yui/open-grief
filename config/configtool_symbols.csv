@@ -1513,3 +1513,11 @@ address,size,zone,name,mangled,status
 0x004376e0,107,crt,FUN_004376e0,,todo
 0x00437860,1,crt,FUN_00437860,,todo
 0x00437870,95,crt,FUN_00437870,,todo
+0x0043863c,24,sdk,c_dfDIJoystick,_c_dfDIJoystick,format
+0x00438844,24,sdk,c_dfDIKeyboard,_c_dfDIKeyboard,format
+0x00438a4c,24,sdk,c_dfDIMouse2,_c_dfDIMouse2,format
+0x00443800,4,crt,__security_cookie,___security_cookie,data
+0x004471c0,108,app,g_EditCtrlIds,?g_EditCtrlIds@@3PAHA,bytes
+0x00448798,60,app,g_Config,?g_Config@@3UConfigData@@A,data
+0x004487d8,4,app,CNativeDialog::s_pendingDialog,?s_pendingDialog@CNativeDialog@@1PAV1@A,data
+0x00449ca0,340,app,g_input,?g_input@@3VCDirectInput@@A,data

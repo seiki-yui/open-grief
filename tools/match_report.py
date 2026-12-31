@@ -24,12 +24,12 @@ except ImportError:
     raise SystemExit("需要 Capstone 5，请按 docs/research/configtool.md 的离线步骤安装。")
 
 
-def load_targets():
+def load_targets(status="track"):
     with open(os.path.join(ROOT, "config", "project.toml"), "rb") as f:
         cfg = tomllib.load(f)["target"]["config_tool"]
     with open(os.path.join(ROOT, cfg["symbols_csv"]), encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f):
-            if row["status"] != "track":
+            if row["status"] != status:
                 continue
             # 匿名命名空间标识随路径变化，仅在查找 MAP 符号时忽略。
             name = re.escape(row["mangled"])
@@ -131,8 +131,8 @@ def mask_func(code: bytes, base_va: int, img_base: int, relocs: set[int]) -> lis
     return masked
 
 
-def known_refs(code, va, pe, relocs, names):
-    """标识已知函数和导入槽引用，未定位目标留待人工验证。"""
+def known_refs(code, va, pe, relocs, names, objects=()):
+    """标识已知函数、导入槽和数据成员引用，未定位目标留待人工验证。"""
     refs = {}
     decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
     for addr, size, _, _ in decoder.disasm_lite(code, va):
@@ -151,6 +151,11 @@ def known_refs(code, va, pe, relocs, names):
             refs[i] = pe["iat_names"][dest]
         elif dest in names:
             refs[i] = names[dest]
+        else:
+            for start, length, label in objects:
+                if start <= dest < start + length:
+                    refs[i] = f"{label}+0x{dest - start:x}"
+                    break
         i += 4
     return refs
 
@@ -189,17 +194,69 @@ def jump_tables(data, pe, code, va, relocs):
     return result
 
 
-def parse_map(map_path: str) -> list[tuple[int, str]]:
-    """解析 MSVC .map 文件中所有位于 .text (segment 0001) 的符号。"""
+def parse_map(map_path: str, segments=("0001",)) -> list[tuple[int, str]]:
+    """解析 MSVC .map 文件中指定段的符号，默认只取 .text。"""
     syms = []
-    pat = re.compile(r"^\s*0001:([0-9a-fA-F]{8})\s+(\S+)\s+([0-9a-fA-F]{8})\s+")
+    pat = re.compile(r"^\s*([0-9a-fA-F]{4}):[0-9a-fA-F]{8}\s+(\S+)\s+([0-9a-fA-F]{8})\s+")
     with open(map_path, "r", encoding="latin1", errors="replace") as f:
         for line in f:
             m = pat.match(line)
-            if m:
+            if m and m.group(1) in segments:
                 syms.append((int(m.group(3), 16), m.group(2)))
     syms.sort(key=lambda x: x[0])
     return syms
+
+
+def read_initialized(data, pe, address, size):
+    """只读取磁盘上真实存在的节内数据，防止把 .bss 映射到后续节。"""
+    for section in pe["sections"]:
+        delta = address - pe["image_base"] - section["va"]
+        if delta >= 0 and delta + size <= section["rsz"]:
+            start = section["rptr"] + delta
+            if start + size <= len(data):
+                return data[start:start + size]
+    raise ValueError(f"0x{address:08x} 起的 {size} 字节不在已初始化节内")
+
+
+def input_format(data, pe, address):
+    """比较 32 位 DIDATAFORMAT 的字段、对象序列和 GUID，允许表及 GUID 随链接移动。"""
+    header = read_initialized(data, pe, address, 24)
+    size, stride, flags, state_size, count, table = struct.unpack("<6I", header)
+    if size != 24 or stride != 16 or not count:
+        raise ValueError(f"0x{address:08x} 不是有效的 32 位 DirectInput 格式表")
+    raw = read_initialized(data, pe, table, count * stride)
+    entries = []
+    for guid, offset, kind, options in struct.iter_unpack("<4I", raw):
+        value = read_initialized(data, pe, guid, 16) if guid else None
+        entries.append((value, offset, kind, options))
+    return flags, state_size, entries
+
+
+def compare_objects(orig_data, o_pe, built_data, b_pe, symbols):
+    """按 MAP 符号定位全局对象，同时验证控件 ID 和 DirectInput 格式表。"""
+    original, built, errors = [], [], []
+    for status in ("data", "bytes", "format"):
+        for va, length, label, pattern in load_targets(status):
+            original.append((va, length, label))
+            matches = {addr for addr, symbol in symbols if re.fullmatch(pattern, symbol)}
+            if len(matches) != 1:
+                errors.append(f"{label} 无法唯一定位")
+                continue
+            addr = matches.pop()
+            built.append((addr, length, label))
+            if status == "data":
+                continue
+            try:
+                if status == "format":
+                    same = input_format(orig_data, o_pe, va) == input_format(built_data, b_pe, addr)
+                else:
+                    same = (read_initialized(orig_data, o_pe, va, length) ==
+                            read_initialized(built_data, b_pe, addr, length))
+                if not same:
+                    errors.append(f"{label} 内容不同")
+            except ValueError as exc:
+                errors.append(f"{label} 读取失败，{exc}")
+    return original, built, errors
 
 
 def fmt_masked(seq: list[int | None]) -> str:
@@ -226,6 +283,9 @@ def main() -> int:
     o_rel = parse_reloc_rvas(orig_data, o_pe)
     b_rel = parse_reloc_rvas(built_data, b_pe)
     syms = parse_map(BUILT_MAP)
+    o_objects, b_objects, data_errors = compare_objects(
+        orig_data, o_pe, built_data, b_pe, parse_map(BUILT_MAP, ("0002", "0003"))
+    )
 
     located = {}
     for _, _, label, pattern in TARGET_FUNCS:
@@ -278,8 +338,8 @@ def main() -> int:
         is_exact = om == bm
         tag = f"b_va=0x{b_va:08x}"
         if is_exact:
-            old = known_refs(o_raw, o_va, o_pe, o_rel, orig_names)
-            new = known_refs(b_raw, b_va, b_pe, b_rel, built_names)
+            old = known_refs(o_raw, o_va, o_pe, o_rel, orig_names, o_objects)
+            new = known_refs(b_raw, b_va, b_pe, b_rel, built_names, b_objects)
             old_tables = jump_tables(orig_data, o_pe, o_raw, o_va, o_rel)
             new_tables = jump_tables(built_data, b_pe, b_raw, b_va, b_rel)
             if old != new:
@@ -312,12 +372,16 @@ def main() -> int:
 
     print("-" * 92)
     print(f"统计: 目标 {total} 项 | 已定位 {found_cnt} 项 | 掩码及已知引用匹配 {len(passed)} 项 | 原始字节相同 {raw_count} 项")
+    for error in data_errors:
+        print(f"数据校验失败，{error}")
     if args.check:
         path = os.path.join(ROOT, "config", "configtool_baseline.txt")
         with open(path, encoding="utf-8") as f:
             missing = set(f.read().splitlines()) - passed
         if missing:
             print("以下已验收函数退化或缺失", sorted(missing))
+            return 1
+        if data_errors:
             return 1
     return 0
 
