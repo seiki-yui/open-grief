@@ -1,8 +1,10 @@
+CFileReader::~CFileReader
 CFileReader::Open(const char*)
 CFileReader::Read
 CFileReader::GetReadBytes
 CFileReader::GetFileSize
 CFileReader::`scalar dtor'
+CFileWriter::~CFileWriter
 CFileWriter::Open(const char*)
 CFileReader/Writer::Open(string)
 CFileReader/Writer::Close
@@ -14,6 +16,7 @@ LoadConfigFile
 SaveConfigFile
 CNativeDialog::~CNativeDialog
 CNativeDialog::`scalar dtor'
+GetPressedPadInput
 CInputEdit::CInputEdit
 CInputEdit::~CInputEdit
 CInputEdit::OnMouseClick
@@ -21,6 +24,7 @@ CInputEdit::OnPaint
 CInputEdit::OnEraseBkgnd
 CInputEdit::`scalar dtor'
 CInputDialog::CInputDialog
+CInputDialog::OnInitDialog
 CInputDialog::OnMessage
 CConfigDialog::CConfigDialog
 CConfigDialog::ResetKeyDefaults
@@ -34,6 +38,15 @@ CConfigDialog::OnCancel
 CConfigDialog::OnClose
 CConfigDialog::OnDestroy
 WinMain
+CommandMap::operator[](UINT&&)
+NotifyMap::operator[](const UINT&)
+HandlerMap::operator[](const UINT&)
+RegisterMessage<CInputEdit>
+RegisterMessage<CInputDialog>
+RegisterMessage<CConfigDialog>
+RegisterNotify<CConfigDialog>
+RegisterCommand<CConfigDialog>
+CDirectInput::~CDirectInput
 ReleaseDirectInput
 InitKeyboard
 UpdateGamepads
@@ -47,6 +60,7 @@ CNativeWindow::CNativeWindow
 CNativeWindow::`scalar dtor'
 CNativeWindow::~CNativeWindow
 CNativeWindow::WindowProc
+CNativeWindow::SubclassProc
 CNativeWindow::OnMessage
 CNativeWindow::Unsubclass
 windows_file_codecvt::do_in

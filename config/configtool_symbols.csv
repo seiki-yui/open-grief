@@ -24,13 +24,13 @@ address,size,zone,name,mangled,status
 0x00401670,58,app,FUN_00401670,,todo
 0x004016b0,85,app,FUN_004016b0,,todo
 0x00401710,59,app,FUN_00401710,,todo
-0x00401750,21,app,FUN_00401750,,todo
+0x00401750,21,app,CFileReader::~CFileReader,??1CFileReader@@UAE@XZ,track
 0x00401770,60,app,CFileReader::Open(const char*),?Open@CFileReader@@UAE_NPBD@Z,track
 0x004017b0,37,app,CFileReader::Read,?Read@CFileReader@@UAE_NPAXK@Z,track
 0x004017e0,4,app,CFileReader::GetReadBytes,?GetReadBytes@CFileReader@@UBEKXZ,track
 0x004017f0,13,app,CFileReader::GetFileSize,?GetFileSize@CFileReader@@UBEKXZ,track
 0x00401800,48,app,CFileReader::`scalar dtor',??_GCFileReader@@UAEPAXI@Z,track
-0x00401830,21,app,FUN_00401830,,todo
+0x00401830,21,app,CFileWriter::~CFileWriter,??1CFileWriter@@UAE@XZ,track
 0x00401850,63,app,CFileWriter::Open(const char*),?Open@CFileWriter@@UAE_NPBD@Z,track
 0x00401890,26,app,CFileReader/Writer::Open(string),?Open@CFileReader@@UAE_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z,track
 0x004018b0,26,app,CFileReader/Writer::Close,?Close@CFileReader@@UAEXXZ,track
@@ -75,10 +75,10 @@ address,size,zone,name,mangled,status
 0x00403830,37,app,FUN_00403830,,todo
 0x00403860,26,app,FUN_00403860,,todo
 0x00403880,24,app,FUN_00403880,,todo
-0x004038a0,202,app,FUN_004038a0,,todo
-0x00403970,354,app,FUN_00403970,,todo
+0x004038a0,202,stl,CommandMap::operator[](UINT&&),??A?$map@IV?$function@$$A6A_NIJ@Z@tr1@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$function@$$A6A_NIJ@Z@tr1@std@@@std@@@3@@std@@QAEAAV?$function@$$A6A_NIJ@Z@tr1@1@$$QAI@Z,track
+0x00403970,354,stl,NotifyMap::operator[](const UINT&),??A?$map@IV?$map@IV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@@std@@@3@@std@@U?$less@I@2@V?$allocator@U?$pair@$$CBIV?$map@IV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@@std@@@3@@std@@@std@@@2@@std@@QAEAAV?$map@IV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@@std@@@3@@1@ABI@Z,track
 0x00403ae0,31,app,FUN_00403ae0,,todo
-0x00403b00,202,app,FUN_00403b00,,todo
+0x00403b00,202,stl,HandlerMap::operator[](const UINT&),??A?$map@IV?$function@$$A6A_NIJ@Z@tr1@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$function@$$A6A_NIJ@Z@tr1@std@@@std@@@3@@std@@QAEAAV?$function@$$A6A_NIJ@Z@tr1@1@ABI@Z,track
 0x00403bd0,93,app,FUN_00403bd0,,todo
 0x00403c30,96,app,FUN_00403c30,,todo
 0x00403c90,36,app,FUN_00403c90,,todo
@@ -119,10 +119,10 @@ address,size,zone,name,mangled,status
 0x00405110,81,app,FUN_00405110,,todo
 0x00405170,85,app,FUN_00405170,,todo
 0x004051d0,75,app,FUN_004051d0,,todo
-0x00405220,118,app,FUN_00405220,,todo
-0x004052a0,128,app,FUN_004052a0,,todo
-0x00405320,116,app,FUN_00405320,,todo
-0x004053a0,168,app,FUN_004053a0,,todo
+0x00405220,118,app,RegisterMessage<CInputEdit>,??$RegisterMessage@VCInputEdit@@@CNativeWindow@@QAE_NIP8CInputEdit@@AE_NIJ@ZPAV1@@Z,track
+0x004052a0,128,app,RegisterMessage<CInputDialog>,??$RegisterMessage@VCInputDialog@@@CNativeWindow@@QAE_NIP8CInputDialog@@AE_NIJ@ZPAV1@@Z,track
+0x00405320,116,app,RegisterMessage<CConfigDialog>,??$RegisterMessage@VCConfigDialog@@@CNativeWindow@@QAE_NIP8CConfigDialog@@AE_NIJ@ZPAV1@@Z,track
+0x004053a0,168,app,RegisterNotify<CConfigDialog>,??$RegisterNotify@VCConfigDialog@@@CNativeWindow@@QAE_NGIP8CConfigDialog@@AE_NPAUtagNMHDR@@@ZPAV1@@Z,track
 0x00405450,30,app,FUN_00405450,,todo
 0x00405470,314,app,FUN_00405470,,todo
 0x004055c0,28,app,FUN_004055c0,,todo
@@ -154,7 +154,7 @@ address,size,zone,name,mangled,status
 0x00406db0,147,app,FUN_00406db0,,todo
 0x00406e50,147,app,FUN_00406e50,,todo
 0x00406ef0,147,app,FUN_00406ef0,,todo
-0x00406f90,125,app,FUN_00406f90,,todo
+0x00406f90,125,app,RegisterCommand<CConfigDialog>,??$RegisterCommand@VCConfigDialog@@@CNativeWindow@@QAE_NGP8CConfigDialog@@AE_NIJ@ZPAV1@@Z,track
 0x00407010,184,app,FUN_00407010,,todo
 0x004070a4,21,app,Catch_All@004070a4,,todo
 0x004070e0,160,app,FUN_004070e0,,todo
@@ -207,7 +207,7 @@ address,size,zone,name,mangled,status
 0x00408270,8,app,FUN_00408270,,todo
 0x00408280,8,app,FUN_00408280,,todo
 0x00408290,8,app,FUN_00408290,,todo
-0x004082a0,235,app,FUN_004082a0,,todo
+0x004082a0,235,app,CDirectInput::~CDirectInput,??1CDirectInput@@QAE@XZ,track
 0x00408390,142,app,InitDirectInput,?InitDirectInput@CDirectInput@@QAE_NPAUHWND__@@PAUHINSTANCE__@@@Z,track
 0x00408420,331,app,ReleaseDirectInput,?ReleaseDirectInput@CDirectInput@@QAEXXZ,track
 0x00408570,188,app,InitKeyboard,?InitKeyboard@CDirectInput@@QAE_NXZ,track
@@ -260,7 +260,7 @@ address,size,zone,name,mangled,status
 0x00409e70,33,app,CNativeWindow::`scalar dtor',??_GCNativeWindow@@UAEPAXI@Z,track
 0x00409ea0,229,app,CNativeWindow::~CNativeWindow,??1CNativeWindow@@UAE@XZ,track
 0x00409f90,372,app,CNativeWindow::WindowProc,?WindowProc@CNativeWindow@@KGJPAUHWND__@@IIJ@Z,track
-0x0040a110,9,app,FUN_0040a110,,todo
+0x0040a110,9,app,CNativeWindow::SubclassProc,?SubclassProc@CNativeWindow@@KGJPAUHWND__@@IIJ@Z,track
 0x0040a120,224,app,CNativeWindow::OnMessage,?OnMessage@CNativeWindow@@UAE_NPAUHWND__@@IIJPAJ@Z,track
 0x0040a200,223,app,CNativeWindow::Unsubclass,?Unsubclass@CNativeWindow@@QAE_NXZ,track
 0x0040a2e0,202,app,FUN_0040a2e0,,todo
