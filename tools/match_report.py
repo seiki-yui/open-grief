@@ -3,12 +3,12 @@
 
 import argparse
 import csv
-import tomllib
 import difflib
 import os
 import re
 import struct
 import sys
+import tomllib
 
 from peinfo import parse_pe
 
@@ -141,12 +141,17 @@ def known_refs(code, va, pe, relocs, names):
             dest = addr + size + struct.unpack_from("<i", code, i + 1)[0]
             if dest in names:
                 refs[i + 1] = names[dest]
-    for i in range(len(code) - 3):
+    i = 0
+    while i + 4 <= len(code):
         if va - pe["image_base"] + i not in relocs:
+            i += 1
             continue
         dest = struct.unpack_from("<I", code, i)[0]
         if dest in pe["iat_names"]:
             refs[i] = pe["iat_names"][dest]
+        elif dest in names:
+            refs[i] = names[dest]
+        i += 4
     return refs
 
 
@@ -197,6 +202,8 @@ def main() -> int:
         if matches:
             located[label] = matches.pop()
     orig_names = {va: label for va, _, label, _ in TARGET_FUNCS}
+    if len(orig_names) != len(TARGET_FUNCS) or len({x[2] for x in TARGET_FUNCS}) != len(TARGET_FUNCS):
+        raise ValueError("跟踪目标存在重复名称或原版地址")
     built_names = {va: label for label, va in located.items()}
     passed = set()
     raw_count = found_cnt = total = 0

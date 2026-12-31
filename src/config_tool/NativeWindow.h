@@ -93,7 +93,8 @@ class CNativeDialog : public CNativeWindow
 {
 public:
     CNativeDialog();
-    virtual ~CNativeDialog();
+    virtual ~CNativeDialog() {}
+    virtual bool OnMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT* result);
 
     INT_PTR DoModal(HINSTANCE hInstance, LPCTSTR templateName, HWND hParent);
     HWND CreateModeless(HINSTANCE hInstance, LPCTSTR templateName, HWND hParent);

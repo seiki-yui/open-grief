@@ -29,30 +29,31 @@ address,size,zone,name,mangled,status
 0x004017b0,37,app,CFileReader::Read,?Read@CFileReader@@UAE_NPAXK@Z,track
 0x004017e0,4,app,CFileReader::GetReadBytes,?GetReadBytes@CFileReader@@UBEKXZ,track
 0x004017f0,13,app,CFileReader::GetFileSize,?GetFileSize@CFileReader@@UBEKXZ,track
-0x00401800,48,app,FUN_00401800,,todo
+0x00401800,48,app,CFileReader::`scalar dtor',??_GCFileReader@@UAEPAXI@Z,track
 0x00401830,21,app,FUN_00401830,,todo
 0x00401850,63,app,CFileWriter::Open(const char*),?Open@CFileWriter@@UAE_NPBD@Z,track
 0x00401890,26,app,CFileReader/Writer::Open(string),?Open@CFileReader@@UAE_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z,track
 0x004018b0,26,app,CFileReader/Writer::Close,?Close@CFileReader@@UAEXXZ,track
 0x004018d0,37,app,CFileWriter::Write,?Write@CFileWriter@@UAE_NPBXK@Z,track
 0x00401900,27,app,CFileReader/Writer::Seek,?Seek@CFileReader@@UAEXJK@Z,track
-0x00401920,48,app,FUN_00401920,,todo
+0x00401920,48,app,CFileWriter::`scalar dtor',??_GCFileWriter@@UAEPAXI@Z,track
 0x00401950,95,app,ResetConfigDefaults,?ResetConfigDefaults@@YAXXZ,track
 0x004019b0,237,app,LoadConfigFile,?LoadConfigFile@@YA_NXZ,track
 0x00401aa0,219,app,SaveConfigFile,?SaveConfigFile@@YA_NXZ,track
-0x00401b80,11,app,FUN_00401b80,,todo
-0x00401b90,39,app,FUN_00401b90,,todo
+0x00401b80,11,app,CNativeDialog::~CNativeDialog,??1CNativeDialog@@UAE@XZ,track
+0x00401b90,39,app,CNativeDialog::`scalar dtor',??_GCNativeDialog@@UAEPAXI@Z,track
 0x00401bc0,106,app,GetPressedPadInput,?GetPressedPadInput@@YAHH@Z,track
 0x00401c30,260,app,CInputEdit::CInputEdit,??0CInputEdit@@QAE@XZ,track
 0x00401d40,55,app,CInputEdit::~CInputEdit,??1CInputEdit@@UAE@XZ,track
-0x00401d80,68,app,FUN_00401d80,,todo
+0x00401d80,68,app,CInputEdit::OnMouseClick,?OnMouseClick@CInputEdit@@IAE_NIJ@Z,track
 0x00401dd0,369,app,CInputEdit::OnPaint,?OnPaint@CInputEdit@@IAE_NIJ@Z,track
-0x00401f60,79,app,FUN_00401f60,,todo
+0x00401f50,5,app,CInputEdit::OnEraseBkgnd,?OnEraseBkgnd@CInputEdit@@IAE_NIJ@Z,track
+0x00401f60,79,app,CInputEdit::`scalar dtor',??_GCInputEdit@@UAEPAXI@Z,track
 0x00401fb0,362,app,CInputDialog::CInputDialog,??0CInputDialog@@QAE@XZ,track
 0x00402120,228,app,CInputDialog::~CInputDialog,??1CInputDialog@@UAE@XZ,track
 0x00402210,623,app,CInputDialog::OnInitDialog,?OnInitDialog@CInputDialog@@IAE_NIJ@Z,track
 0x00402480,133,app,CInputDialog::OnMessage,?OnMessage@CInputDialog@@UAE_NPAUHWND__@@IIJPAJ@Z,track
-0x00402510,34,app,FUN_00402510,,todo
+0x00402510,34,app,CInputDialog::`scalar dtor',??_GCInputDialog@@UAEPAXI@Z,track
 0x00402540,95,app,FUN_00402540,,todo
 0x004025a0,245,app,CConfigDialog::CConfigDialog,??0CConfigDialog@@QAE@XZ,track
 0x004026a0,1594,app,CConfigDialog::OnInitDialog,?OnInitDialog@CConfigDialog@@IAE_NIJ@Z,track
@@ -212,7 +213,7 @@ address,size,zone,name,mangled,status
 0x00408570,188,app,InitKeyboard,?InitKeyboard@@YA_NXZ,track
 0x00408630,116,app,UpdateGamepads,?UpdateGamepads@@YAXXZ,track
 0x004086b0,98,app,GetGamepadName,?GetGamepadName@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@H@Z,track
-0x00408720,361,app,IsPadInputPressed,?CheckPadInput@@YAEPBUDIJOYSTATE@@H@Z,track
+0x00408720,361,app,CheckPadInput,?CheckPadInput@@YAEPBUDIJOYSTATE@@H@Z,track
 0x004088d0,515,app,EnumJoyCallback,?EnumJoyCallback@?A0x6b709c0f@@YGHPBUDIDEVICEINSTANCEA@@PAX@Z,track
 0x00408ae0,108,app,EnumAxesCallback,?EnumAxesCallback@?A0x6b709c0f@@YGHPBUDIDEVICEOBJECTINSTANCEA@@PAX@Z,track
 0x00408b50,43,app,FUN_00408b50,,todo
@@ -248,7 +249,7 @@ address,size,zone,name,mangled,status
 0x00409906,46,app,Catch_All@00409906,,todo
 0x00409940,85,app,FUN_00409940,,todo
 0x004099a0,331,app,CNativeDialog::DialogProc,?DialogProc@CNativeDialog@@KGHPAUHWND__@@IIJ@Z,track
-0x00409af0,9,app,FUN_00409af0,,todo
+0x00409af0,9,app,CNativeDialog::OnMessage,?OnMessage@CNativeDialog@@UAE_NPAUHWND__@@IIJPAJ@Z,track
 0x00409b00,103,app,FUN_00409b00,,todo
 0x00409b70,81,app,FUN_00409b70,,todo
 0x00409bd0,85,app,FUN_00409bd0,,todo
@@ -256,7 +257,7 @@ address,size,zone,name,mangled,status
 0x00409c50,75,app,FUN_00409c50,,todo
 0x00409ca0,83,app,FUN_00409ca0,,todo
 0x00409d00,354,app,CNativeWindow::CNativeWindow,??0CNativeWindow@@QAE@XZ,track
-0x00409e70,33,app,FUN_00409e70,,todo
+0x00409e70,33,app,CNativeWindow::`scalar dtor',??_GCNativeWindow@@UAEPAXI@Z,track
 0x00409ea0,229,app,CNativeWindow::~CNativeWindow,??1CNativeWindow@@UAE@XZ,track
 0x00409f90,372,app,CNativeWindow::WindowProc,?WindowProc@CNativeWindow@@KGJPAUHWND__@@IIJ@Z,track
 0x0040a110,9,app,FUN_0040a110,,todo

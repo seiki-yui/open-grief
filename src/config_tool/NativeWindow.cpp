@@ -169,10 +169,6 @@ CNativeDialog::CNativeDialog()
     m_prevWndProc = NULL;
 }
 
-CNativeDialog::~CNativeDialog()
-{
-}
-
 INT_PTR CNativeDialog::DoModal(HINSTANCE hInstance, LPCTSTR templateName, HWND hParent)
 {
     if (m_hWnd != NULL)
@@ -239,4 +235,9 @@ INT_PTR CALLBACK CNativeDialog::DialogProc(HWND hWnd, UINT msg, WPARAM wParam, L
         return TRUE;
     }
     return FALSE;
+}
+
+bool CNativeDialog::OnMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT* result)
+{
+    return CNativeWindow::OnMessage(hWnd, msg, wParam, lParam, result);
 }

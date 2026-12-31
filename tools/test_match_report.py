@@ -32,6 +32,12 @@ class MaskTests(unittest.TestCase):
         refs = known_refs(code, 0x401000, pe, set(range(0x1002, 0x1006)), {0x40102b: "sample"})
         self.assertEqual(refs, {2: "KERNEL32.dll!GetFileSize", 7: "sample"})
 
+    def test_callback_address(self):
+        code = bytes.fromhex("68 50 1f 40 00 c3")
+        pe = {"image_base": 0x400000, "iat_names": {}}
+        refs = known_refs(code, 0x401000, pe, set(range(0x1001, 0x1005)), {0x401f50: "callback"})
+        self.assertEqual(refs, {1: "callback"})
+
 
 if __name__ == "__main__":
     unittest.main()
