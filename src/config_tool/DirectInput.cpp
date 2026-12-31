@@ -10,24 +10,26 @@ CDirectInput::~CDirectInput()
 
 bool CDirectInput::InitDirectInput(HWND window, HINSTANCE hInst)
 {
-    if (m_pDI == NULL)
+    if (m_pDI != NULL)
     {
-        m_hWnd = window;
-        HRESULT hr = CoCreateInstance(CLSID_DirectInput8, NULL, CLSCTX_ALL,
-                                      IID_IDirectInput8A, reinterpret_cast<void**>(&m_pDI));
-        if (FAILED(hr))
-        {
-            // Shift-JIS: "DirectInputオブジェクトの作成に失敗#0"
-            ShowError("DirectInput\x83\x49\x83\x75\x83\x57\x83\x46\x83\x4e\x83\x67\x82\xcc\x8d\xec\x90\xac\x82\xc9\x8e\xb8\x94\x73#0");
-            return false;
-        }
-        hr = m_pDI->Initialize(hInst, DIRECTINPUT_VERSION);
-        if (FAILED(hr))
-        {
-            // Shift-JIS: "DirectInputオブジェクトの作成に失敗#1"
-            ShowError("DirectInput\x83\x49\x83\x75\x83\x57\x83\x46\x83\x4e\x83\x67\x82\xcc\x8d\xec\x90\xac\x82\xc9\x8e\xb8\x94\x73#1");
-            return false;
-        }
+        return true;
+    }
+
+    m_hWnd = window;
+    HRESULT hr = CoCreateInstance(CLSID_DirectInput8, NULL, CLSCTX_ALL,
+                                  IID_IDirectInput8A, reinterpret_cast<void**>(&m_pDI));
+    if (FAILED(hr))
+    {
+        // Shift-JIS: "DirectInputオブジェクトの作成に失敗#0"
+        ShowError("DirectInput\x83\x49\x83\x75\x83\x57\x83\x46\x83\x4e\x83\x67\x82\xcc\x8d\xec\x90\xac\x82\xc9\x8e\xb8\x94\x73#0");
+        return false;
+    }
+    hr = m_pDI->Initialize(hInst, DIRECTINPUT_VERSION);
+    if (FAILED(hr))
+    {
+        // Shift-JIS: "DirectInputオブジェクトの作成に失敗#1"
+        ShowError("DirectInput\x83\x49\x83\x75\x83\x57\x83\x46\x83\x4e\x83\x67\x82\xcc\x8d\xec\x90\xac\x82\xc9\x8e\xb8\x94\x73#1");
+        return false;
     }
     return true;
 }

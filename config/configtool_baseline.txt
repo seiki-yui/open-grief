@@ -27,6 +27,7 @@ CInputDialog::CInputDialog
 CInputDialog::OnInitDialog
 CInputDialog::OnMessage
 CConfigDialog::CConfigDialog
+CConfigDialog::OnInitDialog
 CConfigDialog::ResetKeyDefaults
 CConfigDialog::OnTabChange
 CConfigDialog::FocusNextEdit
@@ -47,6 +48,7 @@ RegisterMessage<CConfigDialog>
 RegisterNotify<CConfigDialog>
 RegisterCommand<CConfigDialog>
 CDirectInput::~CDirectInput
+InitDirectInput
 ReleaseDirectInput
 InitKeyboard
 UpdateGamepads
