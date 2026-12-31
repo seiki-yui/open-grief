@@ -189,6 +189,39 @@ static KeyNameEntry g_PadNameTable[50] = {
     { 0x10A, "sZ\x8e\xb2" },
 };
 
+static int GetPadButtonState(const DIJOYSTATE* state, int code)
+{
+    if (code < 0 || state == NULL)
+    {
+        return 0;
+    }
+    return CheckPadInput(state, code);
+}
+
+int GetPressedPadInput(int padIndex)
+{
+    const DIJOYSTATE* st = g_input.GetGamepadState(padIndex);
+    if (st == NULL)
+    {
+        return -1;
+    }
+    for (int i = 0x300; i < 0x310; ++i)
+    {
+        if (GetPadButtonState(st, i))
+        {
+            return i;
+        }
+    }
+    for (int i = 0x200; i < 0x211; ++i)
+    {
+        if (GetPadButtonState(st, i))
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
 CInputEdit::CInputEdit()
     : m_value(-1)
     , m_devType(-1)
@@ -400,18 +433,18 @@ bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
         reader.Close();
     }
 
-    InitDirectInput(GetHandle(), reinterpret_cast<HINSTANCE>(GetWindowLongA(GetHandle(), GWL_HINSTANCE)));
-    InitKeyboard();
-    EnumGamepads();
+    g_input.InitDirectInput(GetHandle(), reinterpret_cast<HINSTANCE>(GetWindowLongA(GetHandle(), GWL_HINSTANCE)));
+    g_input.InitKeyboard();
+    g_input.EnumGamepads();
 
     m_hPadCombo[0] = GetDlgItem(m_padDialog.GetHandle(), 1007);
     m_hPadCombo[1] = GetDlgItem(m_padDialog.GetHandle(), 1008);
     m_hPadCombo[2] = GetDlgItem(m_padDialog.GetHandle(), 1009);
     for (int p = 0; p < 3; ++p)
     {
-        for (int j = 0; j < GetGamepadCount(); ++j)
+        for (int j = 0; j < g_input.GetGamepadCount(); ++j)
         {
-            SendMessageA(m_hPadCombo[p], CB_INSERTSTRING, j, reinterpret_cast<LPARAM>(GetGamepadName(j).c_str()));
+            SendMessageA(m_hPadCombo[p], CB_INSERTSTRING, j, reinterpret_cast<LPARAM>(g_input.GetGamepadName(j).c_str()));
         }
         SendMessageA(m_hPadCombo[p], CB_SETCURSEL, padSel[p] < 0 ? 0 : padSel[p], 0);
     }
@@ -499,19 +532,19 @@ int CInputDialog::GetSelectedGamepad(HWND edit)
 
 bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
-    UpdateKeyboard();
-    UpdateGamepads();
+    g_input.UpdateKeyboard();
+    g_input.UpdateGamepads();
 
     if (m_waitRelease)
     {
         for (int i = 0; i < 256; ++i)
         {
-            if (IsKeyPressed(static_cast<unsigned char>(i)))
+            if (g_input.IsKeyPressed(static_cast<unsigned char>(i)))
             {
                 return true;
             }
         }
-        for (int p = 0; p < GetGamepadCount(); ++p)
+        for (int p = 0; p < g_input.GetGamepadCount(); ++p)
         {
             if (GetPressedPadInput(p) >= 0)
             {
@@ -530,7 +563,7 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
             {
                 continue;
             }
-            if (IsKeyPressed(DIK_ESCAPE))
+            if (g_input.IsKeyPressed(DIK_ESCAPE))
             {
                 keyEdit->second->SetValue(-1);
                 keyEdit->second->SetDeviceType(-1);
@@ -538,7 +571,7 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
                 m_waitRelease = true;
                 return true;
             }
-            if (IsKeyPressed(static_cast<unsigned char>(i)))
+            if (g_input.IsKeyPressed(static_cast<unsigned char>(i)))
             {
                 keyEdit->second->SetValue(i);
                 keyEdit->second->SetDeviceType(-1);
@@ -553,7 +586,7 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
     if (padEdit != m_padDialog.GetEditMap().end())
     {
         int padSel = m_padDialog.GetSelectedGamepad(padEdit->second->GetHandle());
-        if (!IsKeyPressed(DIK_ESCAPE) && GetAsyncKeyState(VK_ESCAPE) >= 0)
+        if (!g_input.IsKeyPressed(DIK_ESCAPE) && GetAsyncKeyState(VK_ESCAPE) >= 0)
         {
             int btn = GetPressedPadInput(padSel);
             if (btn >= 0)
@@ -678,7 +711,7 @@ bool CConfigDialog::OnClose(WPARAM /*wParam*/, LPARAM /*lParam*/)
 bool CConfigDialog::OnDestroy(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
     KillTimer(GetHandle(), 0);
-    ReleaseDirectInput();
+    g_input.ReleaseDirectInput();
     return true;
 }
 

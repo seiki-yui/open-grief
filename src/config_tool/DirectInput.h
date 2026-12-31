@@ -3,21 +3,46 @@
 #include <windows.h>
 #include <dinput.h>
 #include <string>
+#include <vector>
 
-// DirectInput8 COM 封装模块（键盘 + 多手柄轮询，无 DINPUT8.dll 动态导入）
-bool __stdcall InitDirectInput(HWND hWnd, HINSTANCE hInst);
-bool InitKeyboard();
-void EnumGamepads();
-void ReleaseDirectInput();
+// 原版 0x00449CA0 起的输入对象。静态存储期保证设备指针和按键状态初始为零。
+class CDirectInput
+{
+public:
+    ~CDirectInput();
 
-void UpdateKeyboard();
-void UpdateGamepads();
+    bool InitDirectInput(HWND window, HINSTANCE hInst);
+    bool InitKeyboard();
+    void EnumGamepads();
+    void ReleaseDirectInput();
 
-const unsigned char* GetKeyStateBuffer();
-bool IsKeyPressed(unsigned char key);
-int GetGamepadCount();
-const DIJOYSTATE* GetGamepadState(int padIndex);
-std::string GetGamepadName(int index);
-bool IsPadInputPressed(int padIndex, int code);
+    void UpdateKeyboard();
+    void UpdateGamepads();
+
+    const unsigned char* GetKeyStateBuffer();
+    bool IsKeyPressed(unsigned char key);
+    int GetGamepadCount();
+    const DIJOYSTATE* GetGamepadState(int padIndex);
+    std::string GetGamepadName(int index);
+    bool IsPadInputPressed(int padIndex, int code);
+
+private:
+    static BOOL CALLBACK EnumJoyCallback(const DIDEVICEINSTANCEA* instance, VOID* context);
+    static BOOL CALLBACK EnumAxesCallback(const DIDEVICEOBJECTINSTANCEA* object, VOID* context);
+
+    HWND m_hWnd;
+    LPDIRECTINPUT8A m_pDI;
+    LPDIRECTINPUTDEVICE8A m_pKeyboard;
+    LPDIRECTINPUTDEVICE8A m_pMouse;
+    std::vector<LPDIRECTINPUTDEVICE8A> m_padDevices;
+    std::vector<std::string> m_padNames;
+    unsigned char m_keyState[256];  // +0x30
+    int m_padCount;                // +0x130
+    std::vector<DIJOYSTATE> m_padStates;
+    std::vector<int> m_padButtons;
+};
+
+extern CDirectInput g_input;
+
 unsigned char CheckPadInput(const DIJOYSTATE* state, int code);
 int GetPressedPadInput(int padIndex);

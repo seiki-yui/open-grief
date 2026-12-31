@@ -34,10 +34,12 @@ CConfigDialog::OnCancel
 CConfigDialog::OnClose
 CConfigDialog::OnDestroy
 WinMain
+ReleaseDirectInput
 InitKeyboard
 UpdateGamepads
 GetGamepadName
 CheckPadInput
+EnumJoyCallback
 EnumAxesCallback
 CNativeDialog::DialogProc
 CNativeDialog::OnMessage
