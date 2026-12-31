@@ -1,17 +1,32 @@
 #!/usr/bin/env python3
-"""使用原生 MSVC 10.0 RTM 编译 Boost 1.47.0 静态库（system + filesystem v3）。
+"""使用原生 MSVC 10.0 RTM 编译 Boost 1.47.0 beta 1 静态库（system + filesystem v3）。
 
 用法：
     python tools/build_boost.py
 """
 
+import hashlib
+import json
 import os
+from pathlib import Path
 import subprocess
-import sys
 import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_PATH = os.path.join(ROOT, "config", "project.toml")
+SOURCES = {
+    "system": ["libs/system/src/error_code.cpp"],
+    "filesystem": [
+        "libs/filesystem/v3/src/codecvt_error_category.cpp",
+        "libs/filesystem/v3/src/operations.cpp",
+        "libs/filesystem/v3/src/path.cpp",
+        "libs/filesystem/v3/src/path_traits.cpp",
+        "libs/filesystem/v3/src/portability.cpp",
+        "libs/filesystem/v3/src/unique_path.cpp",
+        "libs/filesystem/v3/src/utf8_codecvt_facet.cpp",
+        "libs/filesystem/v3/src/windows_file_codecvt.cpp",
+    ],
+}
 
 
 def load_config() -> dict:
@@ -53,6 +68,8 @@ def compile_and_archive(
             "/EHs",
             "/GR",
             "/GS",
+            # 调试符号保存在对象内，静态库不再依赖单独的编译 PDB。
+            "/Z7",
             "/DBOOST_ALL_NO_LIB",
             "/DNDEBUG",
             f"/I{tc['boost_dir']}",
@@ -73,43 +90,47 @@ def compile_and_archive(
     print(f"完成: {out_lib} ({os.path.getsize(out_lib)} 字节)")
 
 
-def main() -> int:
-    cfg = load_config()
-    tc = cfg["toolchain"]
+def digest(path):
+    with Path(path).open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def prepare(tc, *, rebuild=False):
+    """首次构建或输入、归档变化时重编两库。外部 Boost 头文件变动后可显式重编。"""
     if not os.path.isdir(tc["boost_dir"]):
-        print(f"错误: 未找到 Boost 目录 {tc['boost_dir']}")
-        return 1
+        raise FileNotFoundError(f"未找到 Boost 目录 {tc['boost_dir']}")
 
+    folder = Path(ROOT) / tc["boost_lib"]
+    outputs = {k: folder / f"libboost_{k}-vc100-mt-s-1_47.lib" for k in SOURCES}
+    stamp = folder / "build.json"
+    inputs = {"script": digest(__file__), "root": tc["boost_dir"], "compiler": tc["msvc_bin"]}
+    for sources in SOURCES.values():
+        for src in sources:
+            inputs[src] = digest(Path(tc["boost_dir"]) / src)
+
+    def manifest():
+        return json.dumps({"inputs": inputs, "outputs": {k: digest(p) for k, p in outputs.items()}},
+                          sort_keys=True, indent=2) + "\n"
+
+    if (not rebuild and stamp.is_file() and all(p.is_file() for p in outputs.values())
+            and stamp.read_bytes() == manifest().encode("utf-8")):
+        return folder
+
+    stamp.unlink(missing_ok=True)
     env = build_env(tc)
-    stage_lib = tc["boost_lib"]
     build_root = os.path.join(ROOT, "build", "boost_1_47_0_beta1")
+    for k, originals in SOURCES.items():
+        compile_and_archive(tc, env, os.path.join(build_root, k), originals, str(outputs[k]))
+    stamp.write_bytes(manifest().encode("utf-8"))
+    return folder
 
-    system_srcs = ["libs/system/src/error_code.cpp"]
-    fs_srcs = [
-        "libs/filesystem/v3/src/codecvt_error_category.cpp",
-        "libs/filesystem/v3/src/operations.cpp",
-        "libs/filesystem/v3/src/path.cpp",
-        "libs/filesystem/v3/src/path_traits.cpp",
-        "libs/filesystem/v3/src/portability.cpp",
-        "libs/filesystem/v3/src/unique_path.cpp",
-        "libs/filesystem/v3/src/utf8_codecvt_facet.cpp",
-        "libs/filesystem/v3/src/windows_file_codecvt.cpp",
-    ]
 
-    compile_and_archive(
-        tc,
-        env,
-        os.path.join(build_root, "system"),
-        system_srcs,
-        os.path.join(stage_lib, "libboost_system-vc100-mt-s-1_47.lib"),
-    )
-    compile_and_archive(
-        tc,
-        env,
-        os.path.join(build_root, "filesystem"),
-        fs_srcs,
-        os.path.join(stage_lib, "libboost_filesystem-vc100-mt-s-1_47.lib"),
-    )
+def main() -> int:
+    try:
+        print(f"已生成 Boost 静态库，目录为 {prepare(load_config()['toolchain'], rebuild=True)}")
+    except (OSError, RuntimeError) as error:
+        print(f"构建 Boost 失败，{error}")
+        return 1
     return 0
 
 

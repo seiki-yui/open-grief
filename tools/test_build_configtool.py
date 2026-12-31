@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import build_boost as boost
 from build_configtool import boost_include, prepare_resources
 import prepare_vc10_crt as crt
 from rsrc import write_res
@@ -50,6 +51,47 @@ class BoostPathTest(unittest.TestCase):
         self.assertFalse(self.alias.parent.exists())
         self.assertTrue(parent.is_dir())
         self.assertEqual(self.header.read_bytes(), b"original")
+
+
+class BoostCacheTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.tc = {"boost_dir": tmp.name, "boost_lib": str(self.folder / "lib"), "msvc_bin": "vc"}
+        self.src = self.folder / "file.cpp"
+        self.src.write_bytes(b"source")
+        self.start = patch.object(boost, "SOURCES", {"system": ["file.cpp"]})
+        self.start.start()
+        self.addCleanup(self.start.stop)
+        settings = patch.object(boost, "build_env", return_value={})
+        settings.start()
+        self.addCleanup(settings.stop)
+
+    def test_rebuild_only_after_change(self):
+        def compile_lib(tc, env, folder, files, out):
+            target = Path(out)
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(b"OK")
+
+        with patch.object(boost, "compile_and_archive", side_effect=compile_lib) as compiler:
+            lib = boost.prepare(self.tc)
+            self.assertEqual(lib, boost.prepare(self.tc))
+            self.assertEqual(compiler.call_count, 1)
+            for item in (self.src, next(lib.glob("*.lib")), lib / "build.json"):
+                item.write_bytes(b"modified")
+                boost.prepare(self.tc)
+            boost.prepare(self.tc, rebuild=True)
+            self.assertEqual(compiler.call_count, 5)
+
+    def test_partial_archive_is_never_reused(self):
+        lib = self.folder / "lib"
+        lib.mkdir()
+        (lib / "build.json").write_bytes(b"previous")
+        with patch.object(boost, "compile_and_archive", side_effect=RuntimeError("模拟失败")):
+            with self.assertRaises(RuntimeError):
+                boost.prepare(self.tc)
+        self.assertFalse((lib / "build.json").exists())
 
 
 class ResourceCacheTest(unittest.TestCase):

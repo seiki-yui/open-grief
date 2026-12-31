@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 import tomllib
 
+import build_boost
 from compare_exe import compare_exe
 import prepare_vc10_crt
 from rsrc import iter_resources, write_res
@@ -90,7 +91,7 @@ def build_env(tc: dict) -> dict:
         [tc["boost_dir"], tc["dxsdk_include"], tc["msvc_include"], tc["winsdk_include"]]
     )
     env["LIB"] = ";".join(
-        [tc["boost_lib"], tc["dxsdk_lib"], tc["msvc_lib"], tc["winsdk_lib"]]
+        [os.path.join(ROOT, tc["boost_lib"]), tc["dxsdk_lib"], tc["msvc_lib"], tc["winsdk_lib"]]
     )
     return env
 
@@ -143,10 +144,12 @@ def main() -> int:
     tcfg = cfg["target"]["config_tool"]
     alias = tcfg["boost_include"] if args.original_boost_path else None
     try:
+        # 头文件路径的证据仅来自应用程序。两个静态库仍按本机源码路径编译。
+        print(f"Boost 静态库: {build_boost.prepare(tc)}")
         with boost_include(tc["boost_dir"], alias) as include:
             print(f"Boost 头文件: {include}")
             return build(dict(tc, boost_dir=include), tcfg, args.sdk_crt, args.cached_resources)
-    except (OSError, ValueError, struct.error, subprocess.CalledProcessError) as exc:
+    except (OSError, RuntimeError, ValueError, struct.error, subprocess.CalledProcessError) as exc:
         print(f"构建失败，{exc}")
         return 1
 
