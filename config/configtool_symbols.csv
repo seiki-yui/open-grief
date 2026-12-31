@@ -281,33 +281,33 @@ address,size,zone,name,mangled,status
 0x0040aab0,94,stl,std::_Tree<...>::_Erase,?_Erase@?$_Tree@V?$_Tmap_traits@IV?$function@$$A6A_NIJ@Z@tr1@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$function@$$A6A_NIJ@Z@tr1@std@@@std@@@3@$0A@@std@@@std@@IAEXPAU_Node@?$_Tree_nod@V?$_Tmap_traits@IV?$function@$$A6A_NIJ@Z@tr1@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$function@$$A6A_NIJ@Z@tr1@std@@@std@@@3@$0A@@std@@@2@@Z,ltcg
 0x0040ab10,166,stl,std::_Tree<...>::_Erase,?_Erase@?$_Tree@V?$_Tmap_traits@IV?$map@IV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@@std@@@3@@std@@U?$less@I@2@V?$allocator@U?$pair@$$CBIV?$map@IV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@@std@@@3@@std@@@std@@@2@$0A@@std@@@std@@IAEXPAU_Node@?$_Tree_nod@V?$_Tmap_traits@IV?$map@IV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@@std@@@3@@std@@U?$less@I@2@V?$allocator@U?$pair@$$CBIV?$map@IV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$function@$$A6A_NPAUtagNMHDR@@@Z@tr1@std@@@std@@@3@@std@@@std@@@2@$0A@@std@@@2@@Z,ltcg
 0x0040abb6,135,stl,__Wcrtomb,__Wcrtomb,anchor
-0x0040ac3d,22,boost,__Getcoll,,todo
+0x0040ac3d,22,stl,_Getcvt,__Getcvt,external
 0x0040ac58,29,boost,FUN_0040ac58,,todo
-0x0040ac75,47,boost,FUN_0040ac75,,todo
+0x0040ac75,47,stl,std::_Xlength_error,?_Xlength_error@std@@YAXPBD@Z,external
 0x0040aca5,29,boost,FUN_0040aca5,,todo
-0x0040acc2,47,boost,FUN_0040acc2,,todo
+0x0040acc2,47,stl,std::_Xout_of_range,?_Xout_of_range@std@@YAXPBD@Z,external
 0x0040acf2,29,boost,FUN_0040acf2,,todo
 0x0040ad0f,33,boost,FUN_0040ad0f,,todo
 0x0040ad30,21,boost,FUN_0040ad30,,todo
-0x0040ad45,42,boost,_Facet_Register,,todo
+0x0040ad45,42,stl,std::locale::facet::_Facet_Register,?_Facet_Register@facet@locale@std@@CAXPAV123@@Z,external
 0x0040ad6f,33,boost,__Deletegloballocale,,todo
 0x0040ad90,44,boost,tidy_global,,todo
-0x0040adbc,6,boost,FUN_0040adbc,,todo
+0x0040adbc,6,stl,std::locale::_Getgloballocale,?_Getgloballocale@locale@std@@CAPAV_Locimp@12@XZ,external
 0x0040adc2,42,boost,_Setgloballocale,,todo
 0x0040adec,96,boost,_Locimp_dtor,,todo
-0x0040ae9a,27,boost,_Locinfo_dtor,,todo
+0x0040ae9a,27,stl,std::_Locinfo::_Locinfo_dtor,?_Locinfo_dtor@_Locinfo@std@@SAXPAV12@@Z,external
 0x0040aeb5,88,boost,operator=,,todo
-0x0040af0d,77,boost,_Locinfo_ctor,,todo
+0x0040af0d,77,stl,std::_Locinfo::_Locinfo_ctor,?_Locinfo_ctor@_Locinfo@std@@SAXPAV12@PBD@Z,external
 0x0040af5a,63,boost,_Locimp,,todo
 0x0040af99,67,boost,~_Locimp,,todo
 0x0040afdc,33,boost,`scalar_deleting_destructor',,todo
-0x0040affd,143,boost,_Init,,todo
+0x0040affd,143,stl,std::locale::_Init,?_Init@locale@std@@CAPAV_Locimp@12@XZ,external
 0x0040b08c,49,boost,_Init_locks,,todo
-0x0040b0e6,40,boost,_Lockit,,todo
-0x0040b10e,23,boost,FUN_0040b10e,,todo
-0x0040b125,11,boost,FUN_0040b125,,todo
+0x0040b0e6,40,stl,std::_Lockit::_Lockit,??0_Lockit@std@@QAE@H@Z,external
+0x0040b10e,23,stl,std::_Lockit::~_Lockit,??1_Lockit@std@@QAE@XZ,external
+0x0040b125,11,stl,operator new[],??_U@YAPAXI@Z,external
 0x0040b130,6,boost,FUN_0040b130,,todo
-0x0040b136,37,boost,FUN_0040b136,,todo
+0x0040b136,37,stl,std::tr1::_Xfunc,?_Xfunc@tr1@std@@YAXXZ,external
 0x0040b15c,29,boost,FUN_0040b15c,,todo
 0x0040b179,66,boost,__CreateLocForCP,,todo
 0x0040b1bb,155,boost,__GetLocaleForCP,,todo
@@ -367,43 +367,43 @@ address,size,zone,name,mangled,status
 0x0040ced0,1916,boost,FUN_0040ced0,,todo
 0x0040d850,375,boost,generic_error_category::message,?message@generic_error_category@?A0x01aeca34@@UBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@H@Z,track
 0x0040d9d0,422,boost,system_error_category::message,?message@system_error_category@?A0x01aeca34@@UBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@H@Z,track
-0x0040db76,15,crt,__security_check_cookie,,todo
+0x0040db76,15,crt,__security_check_cookie,@__security_check_cookie@4,external
 0x0040db85,17,crt,FUN_0040db85,,todo
-0x0040db96,29,crt,exception,,todo
+0x0040db96,29,crt,"std::exception::exception(const char* const&, int)",??0exception@std@@QAE@ABQBDH@Z,external
 0x0040dbb3,13,crt,FUN_0040dbb3,,todo
 0x0040dbc0,64,crt,_Copy_str,,todo
 0x0040dc00,30,crt,_Tidy,,todo
-0x0040dc1e,39,crt,exception,,todo
+0x0040dc1e,39,crt,std::exception::exception(const char* const&),??0exception@std@@QAE@ABQBD@Z,external
 0x0040dc45,53,crt,operator=,,todo
-0x0040dc7a,11,crt,FUN_0040dc7a,,todo
-0x0040dc85,30,crt,bad_cast,,todo
+0x0040dc7a,11,crt,std::exception::~exception,??1exception@std@@UAE@XZ,external
+0x0040dc85,30,crt,std::bad_cast::bad_cast,??0bad_cast@std@@QAE@PBD@Z,external
 0x0040dca3,30,crt,bad_typeid,,todo
 0x0040dcc1,29,crt,__non_rtti_object,,todo
-0x0040dcde,37,crt,exception,,todo
+0x0040dcde,37,crt,std::exception::exception(const std::exception&),??0exception@std@@QAE@ABV01@@Z,external
 0x0040dd03,29,crt,FUN_0040dd03,,todo
 0x0040dd20,39,crt,FUN_0040dd20,,todo
 0x0040dd47,29,crt,FUN_0040dd47,,todo
 0x0040dd64,29,crt,FUN_0040dd64,,todo
-0x0040dd90,708,crt,FID_conflict:_memcpy,,todo
-0x0040e0f1,58,crt,_free,,todo
+0x0040dd90,708,crt,memmove,_memmove,external
+0x0040e0f1,58,crt,free,_free,external
 0x0040e12b,50,crt,__ArrayUnwind,,todo
-0x0040e189,75,crt,`eh_vector_destructor_iterator',,todo
+0x0040e189,75,crt,eh vector destructor iterator,??_M@YGXPAXIHP6EX0@Z@Z,external
 0x0040e1d4,24,crt,FUN_0040e1d4,,todo
-0x0040e1ec,38,crt,_localeconv,,todo
+0x0040e1ec,38,crt,localeconv,_localeconv,external
 0x0040e212,182,crt,__onexit_nolock,,todo
 0x0040e2f9,54,crt,__onexit,,todo
 0x0040e32f,6,crt,FUN_0040e32f,,todo
-0x0040e335,23,crt,_atexit,,todo
-0x0040e34c,77,crt,`eh_vector_constructor_iterator',,todo
+0x0040e335,23,crt,atexit,_atexit,external
+0x0040e34c,77,crt,eh vector constructor iterator,??_L@YGXPAXIHP6EX0@Z1@Z,external
 0x0040e399,24,crt,FUN_0040e399,,todo
-0x0040e3b1,11,crt,FUN_0040e3b1,,todo
-0x0040e3bc,95,crt,_strcpy_s,,todo
+0x0040e3b1,11,crt,operator delete[],??_V@YAXPAX@Z,external
+0x0040e3bc,95,crt,strcpy_s,_strcpy_s,external
 0x0040e41b,42,crt,__purecall,,todo
-0x0040e445,11,crt,FUN_0040e445,,todo
+0x0040e445,11,crt,operator delete(void*),??3@YAXPAX@Z,external
 0x0040e450,16,crt,~type_info,,todo
 0x0040e460,33,crt,`scalar_deleting_destructor',,todo
 0x0040e481,32,crt,operator==,,todo
-0x0040e4a1,127,crt,FUN_0040e4a1,,todo
+0x0040e4a1,127,crt,operator new(size_t),??2@YAPAXI@Z,external
 0x0040e521,41,crt,fast_error_exit,,todo
 0x0040e54a,319,crt,___tmainCRTStartup,,todo
 0x0040e6b7,10,crt,entry,,todo
@@ -423,7 +423,7 @@ address,size,zone,name,mangled,status
 0x0040ed77,38,crt,____lc_codepage_func,,todo
 0x0040ed9d,38,crt,____lc_collate_cp_func,,todo
 0x0040edc3,38,crt,____lc_handle_func,,todo
-0x0040ede9,76,crt,__CxxThrowException@8,,todo
+0x0040ede9,76,crt,_CxxThrowException,__CxxThrowException@8,external
 0x0040ee35,45,crt,_JumpToContinuation,,todo
 0x0040ee67,7,crt,FID_conflict:_CallMemberFunction1,,todo
 0x0040ee6e,84,crt,_UnwindNestedFrames,,todo
@@ -457,7 +457,7 @@ address,size,zone,name,mangled,status
 0x00410093,9,crt,FUN_00410093,,todo
 0x0041009f,9,crt,FUN_0041009f,,todo
 0x004100d0,5,crt,FUN_004100d0,,todo
-0x004100e0,708,crt,FID_conflict:_memcpy,,todo
+0x004100e0,708,crt,memcpy,_memcpy,external
 0x00410441,148,crt,_malloc,,todo
 0x004104d5,186,crt,xtoa_s,,todo
 0x0041058f,42,crt,__itoa_s,,todo
@@ -470,7 +470,7 @@ address,size,zone,name,mangled,status
 0x004107f5,41,crt,___pctype_func,,todo
 0x0041081e,51,crt,_abort,,todo
 0x00410851,33,crt,__set_abort_behavior,,todo
-0x00410880,122,crt,_memset,,todo
+0x00410880,122,crt,memset,_memset,external
 0x004108fa,40,crt,FUN_004108fa,,todo
 0x00410922,105,crt,FUN_00410922,,todo
 0x0041098c,262,crt,___report_gsfailure,,todo
@@ -1183,10 +1183,10 @@ address,size,zone,name,mangled,status
 0x0043190f,95,crt,__controlfp_s,,todo
 0x0043196e,22,crt,FUN_0043196e,,todo
 0x00431984,341,crt,__wctomb_s_l,,todo
-0x00431ad9,29,crt,_wctomb_s,,todo
-0x00431af6,51,crt,write_char,,todo
-0x00431b29,77,crt,write_string,,todo
-0x00431b76,2991,crt,FUN_00431b76,,todo
+0x00431ad9,29,crt,wctomb_s,_wctomb_s,track
+0x00431af6,51,crt,write_char,_write_char,track
+0x00431b29,77,crt,write_string,_write_string,track
+0x00431b76,2991,crt,_output_s_l,__output_s_l,track
 0x00432746,135,crt,__getenv_helper_nolock,,todo
 0x004327cd,1361,crt,__ld12tod,,todo
 0x00432d1e,1361,crt,__ld12tof,,todo
@@ -1211,7 +1211,7 @@ address,size,zone,name,mangled,status
 0x00434fd4,36,crt,PMDtoOffset,,todo
 0x00434ff8,264,crt,FindMITargetTypeInstance,,todo
 0x00435100,342,crt,FindVITargetTypeInstance,,todo
-0x00435256,273,crt,FUN_00435256,,todo
+0x00435256,273,crt,__RTDynamicCast,___RTDynamicCast,external
 0x004353a0,8,crt,Unwind@004353a0,,todo
 0x004353c3,8,crt,Unwind@004353c3,,todo
 0x004353cb,11,crt,Unwind@004353cb,,todo
@@ -1515,16 +1515,40 @@ address,size,zone,name,mangled,status
 0x004375d0,108,crt,FUN_004375d0,,todo
 0x00437640,108,crt,FUN_00437640,,todo
 0x004376e0,107,crt,FUN_004376e0,,todo
+0x004377d0,56,boost,Boost bad_exception ep cleanup,??__Fep@?1???$get_static_exception_object@Ubad_exception_@exception_detail@boost@@@exception_detail@boost@@YA?AVexception_ptr@1@XZ@YAXXZ,external
+0x00437810,56,boost,Boost bad_alloc ep cleanup,??__Fep@?1???$get_static_exception_object@Ubad_alloc_@exception_detail@boost@@@exception_detail@boost@@YA?AVexception_ptr@1@XZ@YAXXZ,external
 0x00437860,1,crt,FUN_00437860,,todo
-0x00437870,95,crt,FUN_00437870,,todo
+0x00437870,95,app,CNativeWindow::GetWindowMap cleanup,??__Fs_windowMap@?1??GetWindowMap@CNativeWindow@@SAAAV?$map@PAUHWND__@@PAVCNativeWindow@@U?$less@PAUHWND__@@@std@@V?$allocator@U?$pair@QAUHWND__@@PAVCNativeWindow@@@std@@@4@@std@@XZ@YAXXZ,external
 0x0043863c,24,sdk,c_dfDIJoystick,_c_dfDIJoystick,format
 0x00438844,24,sdk,c_dfDIKeyboard,_c_dfDIKeyboard,format
 0x00438a4c,24,sdk,c_dfDIMouse2,_c_dfDIMouse2,format
+0x00438a64,16,sdk,CLSID_DirectInput8,_CLSID_DirectInput8,bytes
+0x00438a74,16,sdk,IID_IDirectInput8A,_IID_IDirectInput8A,bytes
+0x00438b14,16,sdk,GUID_SysKeyboard,_GUID_SysKeyboard,bytes
+0x0043c138,12,app,g_PadComboIds,,literal
+0x0043c700,4,app,-500.0f,__real@c3fa0000,bytes
+0x0043c704,4,app,500.0f,__real@43fa0000,bytes
+0x00440018,16,crt,ThrowInfo runtime_error,__TI2?AVruntime_error@std@@,data
+0x00440050,16,crt,ThrowInfo bad_cast,__TI2?AVbad_cast@std@@,data
+0x004400dc,16,crt,ThrowInfo bad_alloc,__TI2?AVbad_alloc@std@@,data
+0x0044015c,16,crt,ThrowInfo clone_impl<bad_alloc_>,__TI6?AV?$clone_impl@Ubad_alloc_@exception_detail@boost@@@exception_detail@boost@@,data
+0x004401dc,16,crt,ThrowInfo clone_impl<bad_exception_>,__TI6?AV?$clone_impl@Ubad_exception_@exception_detail@boost@@@exception_detail@boost@@,data
 0x00443800,4,crt,__security_cookie,___security_cookie,data
 0x00445b18,3996,app,g_KeyNameTable,?g_KeyNameTable@@3PAUKeyNameEntry@@A,bytes
 0x00446ab8,1800,app,g_PadNameTable,?g_PadNameTable@@3PAUKeyNameEntry@@A,bytes
 0x004471c0,108,app,g_EditCtrlIds,?g_EditCtrlIds@@3PAHA,bytes
+0x0044766c,4,stl,std::locale::id::_Id_cnt,?_Id_cnt@id@locale@std@@0HA,data
 0x00448798,60,app,g_Config,?g_Config@@3UConfigData@@A,data
 0x004487d8,4,app,CNativeDialog::s_pendingDialog,?s_pendingDialog@CNativeDialog@@1PAV1@A,data
+0x004487f8,5284,app,CConfigDialog,,local
 0x00449ca0,360,app,g_input,?g_input@@3VCDirectInput@@A,data
 0x00449e10,272,app,g_modulePath,?g_modulePath@@3UCModulePath@@A,data
+0x00449f24,4,stl,std::_Facetptr<numpunct<char> >::_Psave,?_Psave@?$_Facetptr@V?$numpunct@D@std@@@std@@2PBVfacet@locale@2@B,data
+0x00449f28,20,app,CNativeWindow::s_windowMap and guard,,local
+0x00449f3c,8,boost,bad_exception ep,?ep@?1???$get_static_exception_object@Ubad_exception_@exception_detail@boost@@@exception_detail@boost@@YA?AVexception_ptr@2@XZ@4V32@A,data
+0x00449f44,4,boost,bad_exception ep guard,??_B?1???$get_static_exception_object@Ubad_exception_@exception_detail@boost@@@exception_detail@boost@@YA?AVexception_ptr@1@XZ@51,data
+0x00449f48,8,boost,bad_alloc ep,?ep@?1???$get_static_exception_object@Ubad_alloc_@exception_detail@boost@@@exception_detail@boost@@YA?AVexception_ptr@2@XZ@4V32@A,data
+0x00449f50,4,boost,bad_alloc ep guard,??_B?1???$get_static_exception_object@Ubad_alloc_@exception_detail@boost@@@exception_detail@boost@@YA?AVexception_ptr@1@XZ@51,data
+0x00449f54,8,boost,bad_exception static ep,?e@?$exception_ptr_static_exception_object@Ubad_exception_@exception_detail@boost@@@exception_detail@boost@@2Vexception_ptr@3@B,data
+0x00449f60,4,stl,std::numpunct<char>::id,?id@?$numpunct@D@std@@2V0locale@2@A,data
+0x00449f64,8,boost,bad_alloc static ep,?e@?$exception_ptr_static_exception_object@Ubad_alloc_@exception_detail@boost@@@exception_detail@boost@@2Vexception_ptr@3@B,data

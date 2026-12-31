@@ -3,7 +3,7 @@
 import struct
 import unittest
 
-from match_report import input_format, jump_tables, known_refs, mask_func, read_initialized
+from match_report import address_operands, input_format, jump_tables, known_refs, mask_func, read_initialized
 
 
 class MaskTests(unittest.TestCase):
@@ -22,6 +22,20 @@ class MaskTests(unittest.TestCase):
     def test_masks_must_be_symmetric(self):
         code = "ff 15 e8 80 43 00 c3"
         self.assertNotEqual(self.mask(code), self.mask(code, range(0x1002, 0x1006)))
+
+    def test_adjacent_addresses(self):
+        # mov dword ptr [地址], 地址。两项连续的 HIGHLOW 不能被视作一个字段。
+        code = bytes.fromhex("c7 05 00 20 40 00 00 30 40 00 c3")
+        self.assertEqual(address_operands(code, 0x401000, 0x400000, set(range(0x1002, 0x100a))),
+                         {2: 0x402000, 6: 0x403000})
+        with self.assertRaises(ValueError):
+            address_operands(code, 0x401000, 0x400000, set(range(0x1002, 0x1009)))
+
+    def test_overlap_and_internal_call(self):
+        with self.assertRaises(ValueError):
+            self.mask("e8 20 00 00 00 c3", range(0x1001, 0x1005))
+        code = bytes.fromhex("e8 fb ff ff ff c3")
+        self.assertEqual(address_operands(code, 0x401000, 0x400000, set()), {})
 
     def test_reject_partial_instruction(self):
         with self.assertRaises(ValueError):

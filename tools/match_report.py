@@ -114,9 +114,18 @@ def strip_trailing_jumptable(code: bytes, base_va: int, img_base: int, relocs: s
     return code
 
 
-def mask_func(code: bytes, base_va: int, img_base: int, relocs: set[int]) -> list[int | None]:
-    """仅掩盖 HIGHLOW 地址及跨函数直接调用和跳转的 rel32 字段。"""
-    masked = [None if base_va - img_base + i in relocs else b for i, b in enumerate(code)]
+def address_operands(code: bytes, base_va: int, img_base: int, relocs: set[int]) -> dict[int, int]:
+    """返回地址字段偏移和实际目标，供掩码与引用检查共用。"""
+    result = {}
+    i = 0
+    while i < len(code):
+        if base_va - img_base + i not in relocs:
+            i += 1
+            continue
+        if i + 4 > len(code) or not all(base_va - img_base + k in relocs for k in range(i, i + 4)):
+            raise ValueError(f"0x{base_va + i:08x} 重定位字段不完整")
+        result[i] = struct.unpack_from("<I", code, i)[0]
+        i += 4
     decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
     end = 0
     for addr, size, _, _ in decoder.disasm_lite(code, base_va):
@@ -125,28 +134,30 @@ def mask_func(code: bytes, base_va: int, img_base: int, relocs: set[int]) -> lis
         if size == 5 and code[start] in (0xE8, 0xE9):
             dest = end + struct.unpack_from("<i", code, start + 1)[0]
             if not 0 <= dest < len(code):
-                masked[start + 1:end] = [None] * 4
+                if any(base_va - img_base + k in relocs for k in range(start, end)):
+                    raise ValueError(f"0x{addr:08x} 相对分支与重定位重叠")
+                result[start + 1] = base_va + dest
     if not code or end != len(code):
         raise ValueError(f"0x{base_va:08x}+0x{end:x} 指令不完整，请核对函数范围")
+    return result
+
+
+def mask_func(code: bytes, base_va: int, img_base: int, relocs: set[int], *, operands=None) -> list[int | None]:
+    """仅掩盖 HIGHLOW 地址及跨函数直接调用和跳转的 rel32 字段。"""
+    masked = list(code)
+    if operands is None:
+        operands = address_operands(code, base_va, img_base, relocs)
+    for i in operands:
+        masked[i:i + 4] = [None] * 4
     return masked
 
 
-def known_refs(code, va, pe, relocs, names, objects=()):
+def known_refs(code, va, pe, relocs, names, objects=(), *, operands=None):
     """标识已知函数、导入槽和数据成员引用，未定位目标留待人工验证。"""
     refs = {}
-    decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-    for addr, size, _, _ in decoder.disasm_lite(code, va):
-        i = addr - va
-        if size == 5 and code[i] in (0xE8, 0xE9):
-            dest = addr + size + struct.unpack_from("<i", code, i + 1)[0]
-            if dest in names:
-                refs[i + 1] = names[dest]
-    i = 0
-    while i + 4 <= len(code):
-        if va - pe["image_base"] + i not in relocs:
-            i += 1
-            continue
-        dest = struct.unpack_from("<I", code, i)[0]
+    if operands is None:
+        operands = address_operands(code, va, pe["image_base"], relocs)
+    for i, dest in operands.items():
         if dest in pe["iat_names"]:
             refs[i] = pe["iat_names"][dest]
         elif dest in names:
@@ -156,7 +167,6 @@ def known_refs(code, va, pe, relocs, names, objects=()):
                 if start <= dest < start + length:
                     refs[i] = f"{label}+0x{dest - start:x}"
                     break
-        i += 4
     return refs
 
 

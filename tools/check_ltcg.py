@@ -4,9 +4,11 @@
 import argparse
 from collections import defaultdict
 from dataclasses import dataclass
+import os
 from pathlib import Path
 import re
 import struct
+import tomllib
 
 import match_report as mr
 
@@ -112,6 +114,7 @@ class Block:
     slots: list
     tables: dict
     padding: int
+    operands: dict
 
     def differences(self, other):
         return [name for name, a, b in (
@@ -129,14 +132,15 @@ def read_block(image, start, end, names, slots, objects):
         raise ValueError(f"0x{start:08x} 代码区块为空")
     base = image.pe["image_base"]
     body = mr.strip_trailing_jumptable(raw, start, base, image.relocs)
-    mask = mr.mask_func(body, start, base, image.relocs)
-    refs = mr.known_refs(body, start, image.pe, image.relocs, names, objects)
+    operands = mr.address_operands(body, start, base, image.relocs)
+    mask = mr.mask_func(body, start, base, image.relocs, operands=operands)
+    refs = mr.known_refs(body, start, image.pe, image.relocs, names, objects, operands=operands)
     tables = mr.jump_tables(image.data, image.pe, body, start, image.relocs)
     if len(raw) > len(body):
         table_start = (len(body) + 3) & ~3
         if len(tables) != 1 or table_start + 4 * len(next(iter(tables.values()))) != len(raw):
             raise ValueError(f"0x{start:08x} 跳转表长度与指令引用不符")
-    return Block(body, mask, refs, slots.get(start, []), tables, end - start - len(raw))
+    return Block(body, mask, refs, slots.get(start, []), tables, end - start - len(raw), operands)
 
 
 def blocks(image, mapping, anchor, objects):
@@ -151,6 +155,72 @@ def blocks(image, mapping, anchor, objects):
             for (dest, src), end in zip(ordered, ends)}
 
 
+def string_at(image, address, boost_roots):
+    """仅把构建配置中的两个 Boost 根目录视作同一头文件来源。"""
+    start, end = image.bounds(".rdata")
+    if not start <= address < end:
+        raise ValueError(f"0x{address:08x} 不在只读节内")
+    value, zero, _ = image.read(address, end - address).partition(b"\0")
+    if not zero:
+        raise ValueError(f"0x{address:08x} 字符串没有结束符")
+    for root in boost_roots:
+        if value == root + b"\\boost/exception/detail/exception_ptr.hpp":
+            return ("Boost", "exception_ptr.hpp")
+    return value
+
+
+def check_references(original, built, old, new, mapping, symbols, locals_, literals, boost_roots):
+    """覆盖未由符号表直接命名的地址字段，并保持全区引用的一一对应关系。"""
+    aliases = defaultdict(set)
+    for addr, symbol in symbols:
+        aliases[addr].add(symbol)
+    forward, reverse, bases = {}, {}, {}
+    count = 0
+    code_start, code_end = original.bounds(".text")
+    for va, block in old.items():
+        other = new[va]
+        if block.operands.keys() != other.operands.keys() or block.refs != other.refs:
+            raise ValueError(f"0x{va:08x} 地址字段或已知引用不同")
+        for off, target in block.operands.items():
+            dest = other.operands[off]
+            where = f"0x{va:08x}+0x{off:x} 引用 0x{target:08x} → 0x{dest:08x}"
+            if forward.setdefault(target, dest) != dest or reverse.setdefault(dest, target) != target:
+                raise ValueError(f"{where}，同一引用目标被拆分或合并")
+            if off in block.refs:
+                continue
+            count += 1
+            # 块内标签及紧随其后的跳转表必须保持相对位置。
+            if va <= target < va + len(block.body) or (
+                block.tables and target == va + ((len(block.body) + 3) & ~3)
+            ):
+                if dest - mapping[va] != target - va:
+                    raise ValueError(f"{where}，块内偏移不同")
+            elif code_start <= target < code_end:
+                # 折叠时同一段处理代码可以对应多个函数，必须包含当前函数的处理器。
+                if not any("__ehhandler$" + name in aliases[dest] for name in aliases[mapping[va]]):
+                    raise ValueError(f"{where}，异常处理器与所属函数不符")
+            elif target in literals:
+                size = literals[target]
+                lo, hi = built.bounds(".rdata")
+                if not lo <= dest <= hi - size or original.read(target, size) != built.read(dest, size):
+                    raise ValueError(f"{where}，常量表内容不同")
+            else:
+                for start, length, label, _ in locals_:
+                    if start <= target < start + length:
+                        # LTCG 不在 MAP 中列出这些内部静态对象。检查所有成员推得的基址。
+                        base = dest - (target - start)
+                        section = next(s for s in built.pe["sections"] if s["name"] == ".data")
+                        data = built.pe["image_base"] + section["va"]
+                        if (not data + section["rsz"] <= base <= data + section["vsz"] - length
+                                or bases.setdefault(start, base) != base):
+                            raise ValueError(f"{where}，{label} 所在区域或成员偏移不同")
+                        break
+                else:
+                    if string_at(original, target, boost_roots) != string_at(built, dest, boost_roots):
+                        raise ValueError(f"{where}，字符串内容不同")
+    return count, len(forward)
+
+
 def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False):
     original = Image.load(mr.ORIG_EXE)
     built = Image.load(exe)
@@ -159,7 +229,7 @@ def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False):
     if len(anchors) != 1:
         raise ValueError("缺少唯一的运行库边界")
     anchor = anchors[0][0]
-    targets = functions + anchors
+    targets = functions + anchors + list(mr.load_targets("external"))
     info = {va: (size, name) for va, size, name, _ in targets}
     syms = mr.parse_map(map_path)
     mapping = locate(syms, targets)
@@ -188,7 +258,17 @@ def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False):
             print(f"{va:08x} {mapping[va]:08x} {len(a.body):4d} {label}  {status}")
     print(f"LTCG 代码块 {passed}/{len(old)} 通过，覆盖 {size:,} B，"
           f"同址 {same_va}，原始函数体相同 {same_body}")
-    print(f"原版已识别 {refs} 处引用、{slots} 个虚表槽位，"
+    if passed == len(old):
+        with open(Path(mr.ROOT) / "config" / "project.toml", "rb") as f:
+            cfg = tomllib.load(f)
+        roots = (cfg["toolchain"]["boost_dir"], cfg["target"]["config_tool"]["boost_include"])
+        extra, unique = check_references(
+            original, built, old, new, mapping, syms, list(mr.load_targets("local")),
+            {va: size for va, size, _, _ in mr.load_targets("literal")},
+            [root.encode("mbcs" if os.name == "nt" else "utf-8") for root in roots],
+        )
+        print(f"已检查 {refs + extra} 处掩码地址引用，指向 {unique} 个不同目标")
+    print(f"原版已识别 {slots} 个虚表槽位，"
           f"块间对齐字节共 {sum(x.padding for x in old.values())} / {sum(x.padding for x in new.values())} B")
     for error in errors:
         print(f"数据校验失败，{error}")

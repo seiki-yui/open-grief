@@ -72,3 +72,7 @@ windows_file_codecvt::do_in
 windows_file_codecvt::do_out
 generic_error_category::message
 system_error_category::message
+wctomb_s
+write_char
+write_string
+_output_s_l

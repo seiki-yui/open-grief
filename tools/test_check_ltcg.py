@@ -3,7 +3,7 @@
 import struct
 import unittest
 
-from check_ltcg import Image, check_starts, locate, read_block, rtti
+from check_ltcg import Image, check_references, check_starts, locate, read_block, rtti, string_at
 
 
 def image(code=b"\xc3"):
@@ -71,6 +71,62 @@ class BlockTests(unittest.TestCase):
         self.assertEqual(a.differences(b), ["虚表槽位"])
         img.relocs.remove(0x20d)
         self.assertFalse(rtti(img)[1])
+
+
+class ReferenceTests(unittest.TestCase):
+    def setUp(self):
+        self.old = image()
+        self.new = image()
+        for img in (self.old, self.new):
+            img.pe["sections"][2]["vsz"] = 0x200
+        self.symbols = [(0x110, "owner"), (0x110, "alias"), (0x1a0, "__ehhandler$alias")]
+
+    def check(self, a, b, locals_=(), literals=None):
+        def block(img, va, targets):
+            for i, target in enumerate(targets):
+                img.data[va + i * 5] = 0x68
+                pointer(img, va + i * 5 + 1, target)
+            return {0x100: read_block(img, va, va + 5 * len(targets), {}, {}, [])}
+        return check_references(
+            self.old, self.new, block(self.old, 0x100, a), block(self.new, 0x110, b),
+            {0x100: 0x110}, self.symbols, locals_, literals or {}, [],
+        )
+
+    def test_internal_offset_and_handler_owner(self):
+        self.assertEqual(self.check([0x105, 0x180], [0x115, 0x1a0]), (2, 2))
+        with self.assertRaises(ValueError):
+            self.check([0x105, 0x180], [0x116, 0x1a0])
+        with self.assertRaises(ValueError):
+            self.check([0x180], [0x1a1])
+
+    def test_member_bases_and_bounds(self):
+        local = [(0x420, 16, "object", "")]
+        self.assertEqual(self.check([0x420, 0x42c], [0x440, 0x44c], local), (2, 2))
+        for targets in ([0x440, 0x448], [0x310, 0x31c], [0x4fc, 0x508]):
+            with self.assertRaises(ValueError):
+                self.check([0x420, 0x42c], targets, local)
+
+    def test_aliases_and_literal(self):
+        with self.assertRaises(ValueError):
+            self.check([0x210, 0x220], [0x230, 0x230])
+        with self.assertRaises(ValueError):
+            self.check([0x210, 0x210], [0x230, 0x240])
+        self.new.data[0x233] = 7
+        with self.assertRaises(ValueError):
+            self.check([0x210], [0x230], literals={0x210: 4})
+
+    def test_string_and_boost_path(self):
+        suffix = b"\\boost/exception/detail/exception_ptr.hpp\0"
+        for img, root in ((self.old, b"C:\\lib"), (self.new, b"D:\\lib")):
+            img.data[0x200:0x206 + len(suffix)] = root + suffix
+        roots = [b"C:\\lib", b"D:\\lib"]
+        self.assertEqual(string_at(self.old, 0x200, roots), string_at(self.new, 0x200, roots))
+        self.assertNotEqual(string_at(self.old, 0x200, roots[:1]), string_at(self.new, 0x200, roots[:1]))
+        self.new.data[0x208] += 1
+        self.assertNotEqual(string_at(self.old, 0x200, roots), string_at(self.new, 0x200, roots))
+        self.new.data[0x2ff] = 1
+        with self.assertRaises(ValueError):
+            string_at(self.new, 0x2ff, roots)
 
 
 if __name__ == "__main__":
