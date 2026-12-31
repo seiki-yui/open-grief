@@ -6,8 +6,10 @@
 """
 
 import argparse
+from contextlib import contextmanager, ExitStack
 import glob
 import os
+from pathlib import Path
 import subprocess
 import sys
 import tomllib
@@ -37,22 +39,66 @@ def build_env(tc: dict) -> dict:
     return env
 
 
+@contextmanager
+def boost_include(source, original=None):
+    """仅在明确选择复现路径时创建临时联接，所有清理均为非递归操作。"""
+    if original is None:
+        yield source
+        return
+    source = Path(source).resolve(strict=True)
+    alias = Path(original)
+    if not alias.is_absolute() or ".." in alias.parts:
+        raise ValueError("原版 Boost 路径必须为绝对目录")
+    if os.path.lexists(alias):
+        if not alias.samefile(source):
+            raise ValueError(f"{alias} 已被其他目录占用，不会替换")
+        yield str(alias)
+        return
+
+    import _winapi
+
+    with ExitStack() as cleanup:
+        for parent in reversed(alias.parents):
+            if not os.path.lexists(parent):
+                parent.mkdir()
+                cleanup.callback(parent.rmdir)
+            elif parent.is_symlink() or parent.is_junction() or not parent.is_dir():
+                raise ValueError(f"原版路径的父目录不可用，{parent}")
+        _winapi.CreateJunction(str(source), str(alias))
+        try:
+            if not alias.is_junction() or not alias.samefile(source):
+                raise ValueError(f"无法确认 {alias} 指向已配置的 Boost")
+            yield str(alias)
+        finally:
+            if alias.is_junction() and alias.samefile(source):
+                alias.rmdir()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sdk-crt", action="store_true", help="仅供对照，改用 SDK 自带的 RTM 初版运行库")
+    parser.add_argument("--original-boost-path", action="store_true",
+                        help=r"通过临时目录联接使用原版头文件路径 C:\home\lib\boost")
     args = parser.parse_args()
     cfg = load_config()
     tc = cfg["toolchain"]
     tcfg = cfg["target"]["config_tool"]
+    alias = tcfg["boost_include"] if args.original_boost_path else None
+    try:
+        with boost_include(tc["boost_dir"], alias) as include:
+            print(f"Boost 头文件: {include}")
+            return build(dict(tc, boost_dir=include), tcfg, args.sdk_crt)
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        print(f"构建失败，{exc}")
+        return 1
+
+
+def build(tc, tcfg, sdk_crt=False):
     env = build_env(tc)
-    if args.sdk_crt:
+    if sdk_crt:
         print("正在使用未更新的 SDK 运行库，结果仅供对照")
     else:
-        try:
-            crt = prepare_vc10_crt.prepare()
-        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
-            print(f"准备运行库失败，{exc}")
-            return 1
+        crt = prepare_vc10_crt.prepare()
         env["LIB"] = str(crt) + ";" + env["LIB"]
         print(f"运行库: {crt}")
 

@@ -8,6 +8,8 @@
 
 `tools/build_configtool.py` 首次运行时会调用 `tools/prepare_vc10_crt.py` 校验并离线提取到 `build/vc10-kb2542054/lib/`，复用时逐个核对两个 LIB 和两个 PDB。提取需要 7-Zip，可经 PATH、`config/project.toml` 或单独执行准备脚本时的 `--seven-zip` 指定。旧版 SDK 库保留，使用 `--sdk-crt` 可做对照构建。更新包和提取文件均不入库。
 
+复现原版头文件路径时使用 `tools/build_configtool.py --original-boost-path`。此选项在编译期间为现有 Boost 临时创建 `C:\home\lib\boost` 目录联接，需有创建权限。已有同一目录时直接使用，遇到其他同名目录即中止。退出时仅移除本次创建的联接及空父目录。默认命令直接使用本机路径。两者均保留实际调试文件 `build/ConfigTool.pdb`，通过原生链接选项 `/PDBALTPATH` 将原版的 PDB 路径写入 CodeView。
+
 比较函数需要 Capstone 5。清空 build 后，可从本机 Ghidra 安装目录离线恢复，仅写入忽略目录。
 
 ```powershell

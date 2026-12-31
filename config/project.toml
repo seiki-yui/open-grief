@@ -46,6 +46,7 @@ project_dir = "build/ghidra"
 [target.config_tool]
 name = "ConfigTool"
 pdb_path = 'C:\home\Sunfish\tf026-madoka\ConfigTool.pdb'
+boost_include = 'C:\home\lib\boost'
 original_exe = "orig/gs_1.1/ConfigTool.exe"
 expected_sha256 = "7d4a6d012e4112ebb072ce9ae6cbe1021c553fd692cd7c6bbc0fbbe30b0c91d6"
 expected_size = 471040
