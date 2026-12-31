@@ -25,10 +25,18 @@ USER.GetWindowThreadProcessId.argtypes = [wt.HWND, ct.POINTER(wt.DWORD)]
 USER.GetWindowThreadProcessId.restype = wt.DWORD
 USER.GetDlgItem.argtypes = [wt.HWND, ct.c_int]
 USER.GetDlgItem.restype = wt.HWND
+USER.FindWindowExW.argtypes = [wt.HWND, wt.HWND, wt.LPCWSTR, wt.LPCWSTR]
+USER.FindWindowExW.restype = wt.HWND
+USER.GetDlgCtrlID.argtypes = [wt.HWND]
+USER.GetDlgCtrlID.restype = ct.c_int
+USER.GetWindowLongW.argtypes = [wt.HWND, ct.c_int]
+USER.GetWindowLongW.restype = wt.LONG
 USER.GetWindow.argtypes = [wt.HWND, wt.UINT]
 USER.GetWindow.restype = wt.HWND
 USER.IsWindowEnabled.argtypes = [wt.HWND]
 USER.IsWindowEnabled.restype = wt.BOOL
+USER.IsWindowVisible.argtypes = [wt.HWND]
+USER.IsWindowVisible.restype = wt.BOOL
 USER.SendMessageTimeoutW.argtypes = [
     wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM, wt.UINT, wt.UINT, ct.POINTER(ct.c_size_t)]
 USER.SendMessageTimeoutW.restype = wt.LPARAM
@@ -38,7 +46,11 @@ USER.PostMessageW.restype = wt.BOOL
 WM_COMMAND, WM_HSCROLL, WM_GETTEXT = 0x111, 0x114, 0x0D
 TBM_GETPOS, TBM_SETPOS = 0x0400, 0x0405
 BM_GETCHECK, BM_SETCHECK = 0x00F0, 0x00F1
-TCM_GETITEMCOUNT, TCM_GETCURSEL = 0x1304, 0x130B
+TCM_GETITEMCOUNT, TCM_GETCURSEL, TCM_SETCURFOCUS = 0x1304, 0x130B, 0x1330
+CB_GETCOUNT, CB_GETCURSEL = 0x0146, 0x0147
+GWL_STYLE, WS_VISIBLE = -16, 0x10000000
+PAD_COMBOS = (1007, 1008, 1009)
+EDIT_IDS = (1038, *range(1050, 1076))
 IDOK, IDCANCEL, IDDEFAULT, IDYES, IDNO = 1, 2, 3, 6, 7
 VOLUME, LABEL, FULLSCREEN, TABS = 1001, 1014, 1008, 1076
 GW_OWNER, MESSAGE_TEXT = 4, 0xffff
@@ -67,7 +79,8 @@ class Dialog:
         @WNDENUMPROC
         def visit(window, _):
             if (owner(window) == self.proc.pid
-                    and (not modal or USER.GetWindow(window, GW_OWNER) == self.hwnd)
+                    and (not modal or (USER.GetWindow(window, GW_OWNER) == self.hwnd
+                                       and USER.IsWindowVisible(window) and USER.IsWindowEnabled(window)))
                     and all(USER.GetDlgItem(window, i) for i in controls)):
                 found.append(window)
             return True
@@ -90,12 +103,24 @@ class Dialog:
             raise RuntimeError(f"控件 {control} 消息 {message:#x} 没有响应")
         return result.value
 
-    def command(self, cmd, window=None):
-        target = window or self.hwnd
-        button = USER.GetDlgItem(target, cmd)
-        require(button and owner(target) == self.proc.pid and owner(button) == self.proc.pid,
-                f"找不到本次测试的按钮 {cmd}")
-        require(USER.PostMessageW(target, WM_COMMAND, cmd, button), f"按钮 {cmd} 消息发送失败")
+    def command(self, cmd):
+        button = USER.GetDlgItem(self.hwnd, cmd)
+        require(button and owner(self.hwnd) == self.proc.pid and owner(button) == self.proc.pid,
+                f"找不到本次测试的主窗口按钮 {cmd}")
+        # 主窗口的命令可能打开模态框，需由测试端继续处理，不能同步等待返回。
+        require(USER.PostMessageW(self.hwnd, WM_COMMAND, cmd, button), f"按钮 {cmd} 消息发送失败")
+
+    def dismiss(self, box, cmd):
+        button = USER.GetDlgItem(box, cmd)
+        require(button and owner(button) == self.proc.pid and USER.GetWindow(box, GW_OWNER) == self.hwnd
+                and USER.IsWindowVisible(button) and USER.IsWindowEnabled(button),
+                f"本次测试的提示框按钮 {cmd} 不可操作")
+        self.send(0, WM_COMMAND, cmd, button, parent=box)
+        # EndDialog 在处理函数返回后才销毁窗口。连续提示或取消退出时均需等待。
+        deadline = time.monotonic() + LIMIT
+        while owner(box) == self.proc.pid:
+            require(time.monotonic() < deadline, f"点击按钮 {cmd} 后提示框未关闭")
+            time.sleep(0.02)
 
     def acknowledge_error(self):
         box = self.find(MESSAGE_TEXT, modal=True)
@@ -109,18 +134,13 @@ class Dialog:
         # 本机单按钮 MessageBox 的“确定”编号是 2。只操作本次提示框中唯一的按钮。
         buttons = [i for i in (IDOK, IDCANCEL) if USER.GetDlgItem(box, i)]
         require(len(buttons) == 1, "提示框的确认按钮不唯一")
-        self.send(0, WM_COMMAND, buttons[0], USER.GetDlgItem(box, buttons[0]), parent=box)
-        # EndDialog 会在消息处理函数返回后销毁窗口，连续提示时需等旧句柄失效。
-        deadline = time.monotonic() + LIMIT
-        while owner(box) == self.proc.pid:
-            require(time.monotonic() < deadline, "已确认的提示框未关闭")
-            time.sleep(0.02)
+        self.dismiss(box, buttons[0])
         return tuple(text)
 
     def cancel(self, discard):
         self.command(IDCANCEL)
         confirm = self.find(IDYES, IDNO, modal=True)
-        self.command(IDYES if discard else IDNO, confirm)
+        self.dismiss(confirm, IDYES if discard else IDNO)
 
     def state(self):
         label = ct.create_unicode_buffer(32)
@@ -128,8 +148,8 @@ class Dialog:
         return (self.send(VOLUME, TBM_GETPOS), self.send(FULLSCREEN, BM_GETCHECK),
                 self.send(TABS, TCM_GETITEMCOUNT), self.send(TABS, TCM_GETCURSEL), label.value)
 
-    def wait_for(self, volume, full):
-        expected = (volume, full, 2, 0, str(volume))
+    def wait_for(self, volume, full, tab=0):
+        expected = (volume, full, 2, tab, str(volume))
         deadline = time.monotonic() + LIMIT
         while time.monotonic() < deadline:
             state = self.state()
@@ -143,6 +163,40 @@ class Dialog:
         self.send(FULLSCREEN, BM_SETCHECK, full)
         self.send(0, WM_HSCROLL)
         return self.wait_for(volume, full)
+
+    def children(self, parent, name):
+        require(parent and owner(parent) == self.proc.pid, "父窗口不属于本次测试")
+        result = []
+        child = None
+        while child := USER.FindWindowExW(parent, child, name, None):
+            require(owner(child) == self.proc.pid and child not in result, "子窗口归属或枚举顺序异常")
+            result.append(child)
+        return result
+
+    def pages(self):
+        tabs = USER.GetDlgItem(self.hwnd, TABS)
+        pages = self.children(tabs, "#32770")
+        require(len(pages) == 2, "输入标签下应有两个子对话框")
+        by_combos = {}
+        for page in pages:
+            edits = self.children(page, "Edit")
+            require(tuple(sorted(map(USER.GetDlgCtrlID, edits))) == EDIT_IDS, "键位编辑框的数量或编号不符")
+            combos = self.children(page, "ComboBox")
+            by_combos[tuple(sorted(map(USER.GetDlgCtrlID, combos)))] = page
+        require(set(by_combos) == {(), PAD_COMBOS}, "键盘页或手柄页的设备选择框不符")
+        return by_combos[()], by_combos[PAD_COMBOS]
+
+    def check_pages(self, pages, selected, choices):
+        require(self.pages() == pages, "切换标签后输入页被替换")
+        # 隐藏的测试主窗口会影响 IsWindowVisible，分别检查两个子窗口自身的可见标志。
+        visible = tuple(bool(USER.GetWindowLongW(page, GWL_STYLE) & WS_VISIBLE) for page in pages)
+        require(visible == (selected == 0, selected == 1), f"选中标签 {selected} 时输入页可见状态为 {visible}")
+        counts = tuple(ct.c_int(self.send(i, CB_GETCOUNT, parent=pages[1])).value for i in PAD_COMBOS)
+        require(counts[0] >= 0 and len(set(counts)) == 1, f"三名玩家的设备数量异常 {counts}")
+        current = tuple(ct.c_int(self.send(i, CB_GETCURSEL, parent=pages[1])).value for i in PAD_COMBOS)
+        expected = tuple(i if i < counts[0] else -1 for i in choices)
+        require(current == expected, f"设备选择预期 {expected}，实际 {current}")
+        return visible, counts, current
 
 
 def read_files(directory):
@@ -206,6 +260,40 @@ def exercise(exe, scenario, initial, final):
             require(bindings[:108] == before[1][:108] and bindings[120:] == before[1][120:],
                     "键盘或手柄的按键映射发生变化")
     return start, end, code, after
+
+
+def exercise_tabs(exe, defaults, reset):
+    """切换时验证真正显示的子对话框，在手柄页保存或恢复默认后保存。"""
+    config, keys = map(bytearray, defaults)
+    struct.pack_into("<i", config, 4, 54)
+    struct.pack_into("<i", keys, 9 * 4, 17)
+    struct.pack_into("<i", keys, (30 + 18 + 4) * 4, 0x306)
+    struct.pack_into("<3i", keys, 108, 2, -1, 1)
+    exe.with_name("config.dat").write_bytes(config)
+    exe.with_name("keyconfig.dat").write_bytes(keys)
+    observations = []
+    with launch(exe) as dialog:
+        dialog.wait_for(54, 0)
+        pages = dialog.pages()
+        # 原版在载入时将负选择改为第一个手柄。超出本机设备数量则没有选中项。
+        for tab in (0, 1, 0, 1):
+            if observations:
+                # 让标签控件自行通知主窗口，避免只改变选中项而遗漏 OnTabChange。
+                dialog.send(TABS, TCM_SETCURFOCUS, tab)
+            dialog.wait_for(54, 0, tab)
+            observations.append(dialog.check_pages(pages, tab, (2, 0, 1)))
+        if reset:
+            dialog.command(IDDEFAULT)
+            dialog.wait_for(100, 0, 1)
+            observations.append(dialog.check_pages(pages, 1, (0, 1, 2)))
+        require(read_files(exe.parent) == (config, keys), "切换标签或恢复默认时提前保存了设置")
+        dialog.command(IDOK)
+        code = dialog.proc.wait(timeout=LIMIT)
+    after = read_files(exe.parent)
+    require(code == 0, f"进程返回码 {code}")
+    struct.pack_into("<3i", keys, 108, *observations[-1][2])
+    require(after == (defaults if reset else (config, keys)), "手柄页保存的主设置、选择或键位不符")
+    return observations, code, after
 
 
 def exercise_busy(exe, defaults, busy):
@@ -300,6 +388,17 @@ def compare():
                 require(run[0][-1] == defaults, "恢复默认后的文件与首次保存不同")
             saved = initial if scenario == "cancel" else final
             print(f"{scenario:8s} 存盘音量 {saved[0]:3d}，全屏 {saved[1]}，控件及两个文件一致", flush=True)
+
+        for reset in (False, True):
+            action = "恢复默认后保存" if reset else "直接保存"
+            run = []
+            for exe in programs:
+                try:
+                    run.append(exercise_tabs(exe, defaults, reset))
+                except (RuntimeError, subprocess.TimeoutExpired) as error:
+                    raise RuntimeError(f"手柄页{action} / {exe.parent.name}，{error}") from error
+            require(run[0] == run[1], f"手柄页{action}时两个版本的控件或文件不同")
+            print(f"手柄页{action}，两个输入页、设备选择及两个文件一致", flush=True)
 
         messages = []
         for busy in (("keyconfig.dat",), ("config.dat",), ("keyconfig.dat", "config.dat")):
