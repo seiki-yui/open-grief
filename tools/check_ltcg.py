@@ -221,7 +221,7 @@ def check_references(original, built, old, new, mapping, symbols, locals_, liter
     return count, len(forward)
 
 
-def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False):
+def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False, *, full_text=False):
     original = Image.load(mr.ORIG_EXE)
     built = Image.load(exe)
     functions = list(mr.load_targets("track")) + list(mr.load_targets("ltcg"))
@@ -272,15 +272,22 @@ def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False):
           f"块间对齐字节共 {sum(x.padding for x in old.values())} / {sum(x.padding for x in new.values())} B")
     for error in errors:
         print(f"数据校验失败，{error}")
-    return passed == len(old) and not errors
+    if passed != len(old) or errors:
+        return False
+    if full_text:
+        from check_configtool_runtime import check_runtime
+        check_runtime(original, built, old, new, mapping, syms, anchor, rtti, detail)
+    return True
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--detail", action="store_true", help="显示全部代码块及两侧地址")
+    parser.add_argument("--full-text", action="store_true",
+                        help="追加核对余下全部 MAP 区间、地址引用、异常表及区间间隙")
     args = parser.parse_args()
     try:
-        return 0 if compare(detail=args.detail) else 1
+        return 0 if compare(detail=args.detail, full_text=args.full_text) else 1
     except (OSError, ValueError, struct.error) as error:
         print(f"LTCG 检查失败，{error}")
         return 1
