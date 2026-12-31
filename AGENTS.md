@@ -254,7 +254,7 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 | `prepare_vc10_crt.py` | 离线核对 KB2542054 更新包，提取并逐项校验 x86 静态库和调试符号。构建时优先使用这组运行库，编译器与链接器沿用 RTM。 |
 | `build_boost.py` | 以 `/MT /O2 /EHs /GR /GS /Z7` 原生编译 system 和 filesystem v3，归档至 `build/boost_1_47_0_beta1/lib/`。首次构建自动执行，单独运行会强制重编。 |
 | `build_configtool.py` | 核验原件和资源，编译五个单元，原生归档、链接并用 mt.exe 嵌入清单。生成 `build/ConfigTool.exe`、MAP 和 PDB。支持 `--original-boost-path` 以及 `--cached-resources`。 |
-| `check_ltcg.py` | 检查 262 个区块。`--full-text` 追加运行库区间，`--rdata` 包含前两项并核对整个只读节，后者要求复现原版头文件路径。 |
+| `check_ltcg.py` | 检查 262 个区块。`--full-text` 追加运行库区间，`--rdata` 包含前两项并核对整个只读节及全部重定位，后者要求复现原版头文件路径。 |
 | `check_configtool_image.py` | 校验两版原件、PE 结构、Rich、导入槽、RTTI、资源、可写数据与重定位。与原路径构建配套时加 `--original-boost-path`。 |
 | `check_configtool_shared.py`、`check_configtool_dialog.py` | 前者独立链接共享库并验证接口，后者在临时目录分别运行原版和重建版。 |
 | `match_report.py` | 从 `config/configtool_symbols.csv` 读取 track 行，使用 Capstone 5 解码并核对已知目标、全局对象成员偏移及紧邻函数的 x86 跳转表，另验控件 ID 和三组 DirectInput 格式表。`--diff 关键词` 定位差异，`--check` 按实际路径逐名检查掩码、引用和 RAW 基线。正式验收使用 `--check --original-boost-path`，防止误用本机路径构建。 |
@@ -292,7 +292,7 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 | HIGHLOW | 5,912 | 5,912 |
 
 - 78 个跟踪函数中 35 个原始函数体相同。262 个 LTCG 区块中 84 个同址、90 个原始函数体相同。其余 1,401 个 MAP 区间中 998 个同址、883 个原始内容相同。三类数字有重叠，不能相加。
-- 代码段同位相同 139,274 / 224,256 B。只读节同位相同 39,116 / 40,448 B，核对 2,117 个指针、140 个 SafeSEH 入口和 11,068 B 异常区。允许地址、记录排列及调试元数据变化的检查已通过。
+- 代码段同位相同 139,274 / 224,256 B。只读节同位相同 39,116 / 40,448 B，核对 2,117 个指针、140 个 SafeSEH 入口和 11,068 B 异常区。允许地址、记录排列及调试元数据变化的检查已通过。 `d5dc657` 起，`--rdata` 另逐项核对 5,912 处 HIGHLOW 的位置与目标。1,266 处字段移动，821 处目标地址变化，两项可重叠。
 - 两种路径均已核对可写节末尾补零区的 256 个引用目标。其中 63 个由 24 个对象解释，覆盖 52 个位移。其余 193 个目标要求同址。详见研究记录的补零区检查。
 - Rich 九项、键值、127 项导入和实际槽位、31 项资源及整个资源节均一致。三组 DirectInput 格式表共 311 项。可写节仅两个匿名编号有差异，原样相同的 RTTI 名称为 90/92。
 - 完整文件比较仍返回 1。当前不得标记 Milestone 1 完成。原件提取与缓存资源两次构建之间仅 5 B 元数据变化，函数报告相同。
