@@ -1,0 +1,6 @@
+#include <windows.h>
+
+101 DIALOG 0, 0, 80, 40
+STYLE WS_POPUP
+BEGIN
+END

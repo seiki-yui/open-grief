@@ -2,8 +2,9 @@
 #include <lmcons.h>
 #include <stdio.h>
 #include <string.h>
-#include "NativeWindow.h"
+#include "NativeDialog.h"
 #include "FilePath.h"
+#include "InputState.h"
 
 // 只链接到独立测试程序。失败时保留源码行号，不输出文件内容或用户名。
 #define CHECK(condition) do { if (!(condition)) { fprintf(stderr, "line %d: %s\n", __LINE__, #condition); return false; } } while (0)
@@ -11,6 +12,67 @@
 static LONG WINAPI TestFilter(EXCEPTION_POINTERS*)
 {
     return EXCEPTION_CONTINUE_SEARCH;
+}
+
+// 直接构造输入快照，不枚举或获取本机设备。
+static bool TestPadState()
+{
+    DIJOYSTATE state = { 0 };
+    state.rgdwPOV[0] = 0xFFFFFFFF;
+    CHECK(GetPadButtonState(NULL, 0x300) == 0);
+    CHECK(GetPadButtonState(&state, -1) == 0);
+    CHECK(GetPressedPadInput(-1) == -1 && GetPressedPadInput(0) == -1);
+    CHECK(!g_input.IsPadInputPressed(0, 0x300));
+    for (int i = 0; i < 32; ++i)
+    {
+        unsigned char value = static_cast<unsigned char>(0x80 + i);
+        state.rgbButtons[i] = value;
+        CHECK(GetPadButtonState(&state, i) == value);
+        CHECK(GetPadButtonState(&state, 0x300 + i) == value);
+    }
+    CHECK(GetPadButtonState(&state, 0x20) == 0);
+    CHECK(GetPadButtonState(&state, 0x210) == 0);
+    CHECK(GetPadButtonState(&state, 0x320) == 0);
+    CHECK(GetPadAxis(&state, 0x108) == 0.0f);
+
+    LONG* const axes[] = { &state.lX, &state.lY, &state.lZ, &state.lRx, &state.lRy, &state.lRz };
+    const int positive[] = { 0x200, 0x201, 0x202, 0x206, 0x207, 0x208 };
+    const int negative[] = { 0x203, 0x204, 0x205, 0x209, 0x20A, 0x20B };
+    const LONG values[] = { -1000, -501, -500, -499, 0, 499, 500, 501, 1000 };
+    for (int axis = 0; axis < 6; ++axis)
+    {
+        for (size_t i = 0; i < _countof(values); ++i)
+        {
+            *axes[axis] = values[i];
+            float delta = GetPadAxis(&state, 0x100 + axis) * 1000.0f - values[i];
+            CHECK(delta > -0.001f && delta < 0.001f);
+            for (int j = 0; j < 6; ++j)
+            {
+                CHECK(CheckPadInput(&state, positive[j]) == (j == axis && values[i] > 500));
+                CHECK(CheckPadInput(&state, negative[j]) == (j == axis && values[i] < -500));
+            }
+        }
+        *axes[axis] = 0;
+    }
+
+    // 方向帽以百分之一度表示，正上方为零。低 16 位全为 1 时居中。
+    const struct { DWORD angle; int x; int y; } cases[] = {
+        { 0, 0, -1 }, { 1, 1, -1 }, { 8999, 1, -1 }, { 9000, 1, 0 },
+        { 9001, 1, 1 }, { 17999, 1, 1 }, { 18000, 0, 1 }, { 18001, -1, 1 },
+        { 26999, -1, 1 }, { 27000, -1, 0 }, { 27001, -1, -1 }, { 35999, -1, -1 },
+        { 0xFFFF, 0, 0 }, { 0x1234FFFF, 0, 0 }, { 0xFFFFFFFF, 0, 0 }
+    };
+    for (size_t i = 0; i < _countof(cases); ++i)
+    {
+        state.rgdwPOV[0] = cases[i].angle;
+        CHECK(GetPadAxis(&state, 0x106) == cases[i].x);
+        CHECK(GetPadAxis(&state, 0x107) == cases[i].y);
+        CHECK(CheckPadInput(&state, 0x20C) == (cases[i].y < 0));
+        CHECK(CheckPadInput(&state, 0x20D) == (cases[i].x > 0));
+        CHECK(CheckPadInput(&state, 0x20E) == (cases[i].y > 0));
+        CHECK(CheckPadInput(&state, 0x20F) == (cases[i].x < 0));
+    }
+    return true;
 }
 
 static bool TestPaths()
@@ -196,6 +258,51 @@ static bool TestWindow()
     return true;
 }
 
+class TestDialog : public CNativeDialog
+{
+public:
+    TestDialog() : calls(0), registered(false), replacement(NULL) {}
+
+    bool OnInit(WPARAM, LPARAM)
+    {
+        ++calls;
+        std::map<HWND, CNativeWindow*>& windows = GetWindowMap();
+        std::map<HWND, CNativeWindow*>::iterator it = windows.find(GetHandle());
+        registered = it != windows.end() && it->second == this;
+        if (registered && replacement != NULL)
+        {
+            RemoveWindow(GetHandle());
+            AddWindow(GetHandle(), replacement);
+        }
+        return true;
+    }
+
+    int calls;
+    bool registered;
+    CNativeWindow* replacement;
+};
+
+static bool TestModeless(bool replace)
+{
+    HINSTANCE instance = GetModuleHandleA(NULL);
+    CNativeWindow other;
+    TestDialog dialog;
+    if (replace) dialog.replacement = &other;
+    CHECK(dialog.RegisterMessage(WM_INITDIALOG, &TestDialog::OnInit, &dialog));
+    HWND handle = dialog.CreateModeless(instance, MAKEINTRESOURCEA(101), NULL);
+    CHECK(IsWindow(handle) && dialog.GetHandle() == handle);
+    CHECK(dialog.registered && dialog.calls == 1);
+    CHECK(dialog.CreateModeless(instance, MAKEINTRESOURCEA(101), NULL) == handle);
+    CHECK(dialog.calls == 1);
+    // 初始化回调若更换了登记对象，CreateModeless 返回前的再次登记应保留该对象。
+    std::map<HWND, CNativeWindow*>& windows = CNativeWindow::GetWindowMap();
+    CHECK(windows.count(handle) == 1);
+    CHECK(windows.find(handle)->second == (replace ? &other : &dialog));
+    CHECK(DestroyWindow(handle));
+    CHECK(windows.count(handle) == 0);
+    return true;
+}
+
 // 定时器运行于测试进程的主线程。仅取消它自己打开的文件对话框。
 static bool cancelled;
 
@@ -226,5 +333,6 @@ static bool TestBrowse(bool save)
 
 int main()
 {
-    return TestPaths() && TestWindow() && TestBrowse(false) && TestBrowse(true) ? 0 : 1;
+    return TestPadState() && TestPaths() && TestWindow() && TestModeless(false) &&
+           TestModeless(true) && TestBrowse(false) && TestBrowse(true) ? 0 : 1;
 }
