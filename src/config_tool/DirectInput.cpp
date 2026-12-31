@@ -24,38 +24,42 @@ namespace
         diprg.diph.dwObj = pdidoi->dwType;
         diprg.lMin = -1000;
         diprg.lMax = 1000;
-        g_padDevices.back()->SetProperty(DIPROP_RANGE, &diprg.diph);
+        if (FAILED(g_padDevices.back()->SetProperty(DIPROP_RANGE, &diprg.diph)))
+        {
+            return DIENUM_STOP;
+        }
         return DIENUM_CONTINUE;
     }
 
     BOOL CALLBACK EnumJoyCallback(const DIDEVICEINSTANCEA* pdidInstance, VOID* /*pContext*/)
     {
-        if (g_pDI == NULL)
+        if (g_pDI != NULL)
         {
-            return DIENUM_STOP;
-        }
-        LPDIRECTINPUTDEVICE8A dev = NULL;
-        g_padDevices.push_back(dev);
-        HRESULT hr = g_pDI->CreateDevice(pdidInstance->guidInstance, &g_padDevices.back(), NULL);
-        if (FAILED(hr))
-        {
-            g_padDevices.pop_back();
-            return DIENUM_CONTINUE;
-        }
-        g_padDevices.back()->SetDataFormat(&c_dfDIJoystick);
-        g_padDevices.back()->SetCooperativeLevel(g_hWnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND);
+            LPDIRECTINPUTDEVICE8A dev = NULL;
+            g_padDevices.push_back(dev);
+            HRESULT hr = g_pDI->CreateDevice(pdidInstance->guidInstance, &g_padDevices.back(), NULL);
+            if (SUCCEEDED(hr))
+            {
+                g_padDevices.back()->SetDataFormat(&c_dfDIJoystick);
+                g_padDevices.back()->SetCooperativeLevel(g_hWnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND);
 
-        DIDEVCAPS caps;
-        caps.dwSize = sizeof(DIDEVCAPS);
-        g_padDevices.back()->GetCapabilities(&caps);
-        g_padButtons.push_back(caps.dwButtons);
-        g_padDevices.back()->EnumObjects(EnumAxesCallback, NULL, DIDFT_AXIS);
+                DIDEVCAPS caps;
+                caps.dwSize = sizeof(DIDEVCAPS);
+                g_padDevices.back()->GetCapabilities(&caps);
+                g_padButtons.push_back(caps.dwButtons);
+                g_padDevices.back()->EnumObjects(EnumAxesCallback, NULL, DIDFT_AXIS);
 
-        DIDEVICEINSTANCEA info;
-        info.dwSize = sizeof(DIDEVICEINSTANCEA);
-        g_padDevices.back()->GetDeviceInfo(&info);
-        std::string name(info.tszInstanceName);
-        g_padNames.push_back(name);
+                DIDEVICEINSTANCEA info;
+                info.dwSize = sizeof(DIDEVICEINSTANCEA);
+                g_padDevices.back()->GetDeviceInfo(&info);
+                std::string name(info.tszInstanceName);
+                g_padNames.push_back(name);
+            }
+            else
+            {
+                g_padDevices.pop_back();
+            }
+        }
         return DIENUM_CONTINUE;
     }
 }

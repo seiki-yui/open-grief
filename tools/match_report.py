@@ -67,6 +67,7 @@ TARGET_FUNCS = [
     (0x004086B0, 98, "GetGamepadName", r"GetGamepadName@@YA"),
     (0x00408720, 361, "IsPadInputPressed", r"CheckPadInput@@YAEPBUDIJOYSTATE@@H@Z"),
     (0x004088D0, 515, "EnumJoyCallback", r"EnumJoyCallback@"),
+    (0x00408AE0, 108, "EnumAxesCallback", r"EnumAxesCallback@"),
     (0x004099A0, 331, "CNativeDialog::DialogProc", r"DialogProc@CNativeDialog@@"),
     (0x00409D00, 354, "CNativeWindow::CNativeWindow", r"\?\?0CNativeWindow@@QAE@XZ"),
     (0x00409EA0, 229, "CNativeWindow::~CNativeWindow", r"\?\?1CNativeWindow@@UAE@XZ"),

@@ -26,10 +26,6 @@ CConfigDialog::CConfigDialog()
     RegisterNotify(1076, TCN_SELCHANGE, &CConfigDialog::OnTabChange, this);
 }
 
-CConfigDialog::~CConfigDialog()
-{
-}
-
 void CConfigDialog::ResetKeyDefaults()
 {
     for (int i = 0; i < CInputDialog::kTotalBindings; ++i)

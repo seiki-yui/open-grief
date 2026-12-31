@@ -7,7 +7,6 @@ class CConfigDialog : public CNativeDialog
 {
 public:
     CConfigDialog();
-    virtual ~CConfigDialog();
 
 protected:
     void ResetKeyDefaults();
