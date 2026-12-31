@@ -23,6 +23,7 @@ public:
     void UpdateKeyboard();
     void UpdateGamepads();
     void UpdateMouse();
+    void GetMousePosition(POINT* point);
 
     const unsigned char* GetKeyStateBuffer();
     bool IsKeyPressed(unsigned char key);

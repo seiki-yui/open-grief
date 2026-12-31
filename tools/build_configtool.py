@@ -5,11 +5,14 @@
     python tools/build_configtool.py
 """
 
+import argparse
 import glob
 import os
 import subprocess
 import sys
 import tomllib
+
+import prepare_vc10_crt
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_PATH = os.path.join(ROOT, "config", "project.toml")
@@ -35,10 +38,23 @@ def build_env(tc: dict) -> dict:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sdk-crt", action="store_true", help="仅供对照，改用 SDK 自带的 RTM 初版运行库")
+    args = parser.parse_args()
     cfg = load_config()
     tc = cfg["toolchain"]
     tcfg = cfg["target"]["config_tool"]
     env = build_env(tc)
+    if args.sdk_crt:
+        print("正在使用未更新的 SDK 运行库，结果仅供对照")
+    else:
+        try:
+            crt = prepare_vc10_crt.prepare()
+        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            print(f"准备运行库失败，{exc}")
+            return 1
+        env["LIB"] = str(crt) + ";" + env["LIB"]
+        print(f"运行库: {crt}")
 
     orig_exe = os.path.join(ROOT, tcfg["original_exe"])
     res_path = os.path.join(ROOT, "build", "ConfigTool.res")
@@ -62,7 +78,7 @@ def main() -> int:
         return r.returncode
 
     src_dir = os.path.join(ROOT, tcfg["src_dir"])
-    # 配置读写和三个控件类随主对话框编译。共享模块的顺序依据原版函数分组与初始化表推断。
+    # 配置读写和三个控件类随主对话框编译。四个共享组件由原生链接器按引用选入。
     ordered_names = [
         "ConfigDialog.cpp",
         "DirectInput.cpp",
@@ -77,6 +93,7 @@ def main() -> int:
             return 1
 
     cl = os.path.join(tc["msvc_bin"], "cl.exe")
+    lib = os.path.join(tc["msvc_bin"], "lib.exe")
     link = os.path.join(tc["msvc_bin"], "link.exe")
     mt = os.path.join(tc["winsdk_bin"], "mt.exe")
 
@@ -118,6 +135,12 @@ def main() -> int:
             return r.returncode
         objs.append(obj)
 
+    shared = os.path.join(obj_dir, "Common.lib")
+    print(f"归档: {os.path.relpath(shared, ROOT)}")
+    r = subprocess.run([lib, "/nologo", "/LTCG", f"/OUT:{shared}", *objs[1:]], env=env)
+    if r.returncode != 0:
+        return r.returncode
+
     cmd_link = [
         link,
         "/nologo",
@@ -125,6 +148,8 @@ def main() -> int:
         "/DEBUG",
         "/INCREMENTAL:NO",
         f"/PDB:{os.path.join(ROOT, 'build', 'ConfigTool.pdb')}",
+        # 仅指定原生 CodeView 记录的路径，实际 PDB 仍保存在 build 目录。
+        f"/PDBALTPATH:{tcfg['pdb_path']}",
         "/MANIFEST:NO",
         "/SUBSYSTEM:WINDOWS",
         "/OPT:REF",
@@ -134,14 +159,22 @@ def main() -> int:
         "/TSAWARE",
         f"/MAP:{os.path.join(ROOT, 'build', 'ConfigTool.map')}",
         f"/OUT:{out_exe}",
-        *objs,
-        res_path,
-        # DirectInput.h 通过 MSVC 的默认库指令引入 dinput8.lib 和 dxguid.lib。
+        objs[0],
+        shared,
+        # VS2010 Win32 项目的默认依赖。额外依赖由对应组件声明。
         "kernel32.lib",
         "user32.lib",
         "gdi32.lib",
+        "winspool.lib",
+        "comdlg32.lib",
+        "advapi32.lib",
+        "shell32.lib",
         "ole32.lib",
-        "imm32.lib",
+        "oleaut32.lib",
+        "uuid.lib",
+        "odbc32.lib",
+        "odbccp32.lib",
+        res_path,
     ]
     print(f"链接: {os.path.relpath(out_exe, ROOT)}")
     r = subprocess.run(cmd_link, env=env, text=True)

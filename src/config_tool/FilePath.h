@@ -15,6 +15,11 @@ struct CModulePath
 
     void Initialize(HWND window, HINSTANCE instance);
     void GetRelativePath(const char* fileName, std::string& result) const;
+    void GetRelativePath(const char* fileName, char* result, size_t size) const;
 };
 
 extern CModulePath g_modulePath;
+
+void SetModuleDirectory();
+void GetDirectoryName(const char* fileName, char* directory, size_t size);
+bool SaveBinaryFile(const char* fileName, const void* data, size_t size);

@@ -7,6 +7,8 @@
 
 #include "ConfigDialog.h"
 
+#pragma comment(lib, "imm32.lib")
+
 // 全局配置数据（对应原版 0x00448798）
 ConfigData g_Config;
 

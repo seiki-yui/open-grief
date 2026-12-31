@@ -4,6 +4,10 @@
 
 下列命令在仓库根目录执行。脚本使用 Python 3.14、项目配置中的 MSVC 2010、两套 SDK 及已编译的 Boost 1.47.0 beta 1。原版文件校验值见 `orig/checksums.sha256`。
 
+编译器和链接器仍为 MSVC 10.0 RTM。标准构建使用微软 KB2542054 附带的 x86 静态运行库与调试符号。将 [微软原始更新包](https://download.microsoft.com/download/8/1/A/81A66B3C-9AC4-4ABF-BFCC-776D142D13EB/VS10-KB2542054-x86.exe) 保存为 `downloads/VS10-KB2542054-x86.exe`，无需安装。安装包的 SHA-256 为 `8fdb2183bb7fe46959512b837e0ba9d40ee372b9e6bf281ed962d44a185502cd`。
+
+`tools/build_configtool.py` 首次运行时会调用 `tools/prepare_vc10_crt.py` 校验并离线提取到 `build/vc10-kb2542054/lib/`，复用时逐个核对两个 LIB 和两个 PDB。提取需要 7-Zip，可经 PATH、`config/project.toml` 或单独执行准备脚本时的 `--seven-zip` 指定。旧版 SDK 库保留，使用 `--sdk-crt` 可做对照构建。更新包和提取文件均不入库。
+
 比较函数需要 Capstone 5。清空 build 后，可从本机 Ghidra 安装目录离线恢复，仅写入忽略目录。
 
 ```powershell

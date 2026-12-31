@@ -7,6 +7,9 @@ description = "Grief Syndrome (黄昏小圆) 1.1 与 ConfigTool.exe 逐字节一
 test_game_dir = 'D:\Programs\Games\Madoka\Grief Syndrome'
 
 [toolchain]
+# 仅在首次离线提取 KB2542054 时使用。优先查找 PATH 中的 7z.exe。
+seven_zip = 'D:\Programs\Chinese\iFlytek\iFlyIME\3.0.1750\7z.exe'
+
 # Visual Studio 2010 RTM / Windows SDK 7.1 免安装提取路径
 msvc_dir = 'D:\Programs\Environment\MSVC10\Program Files\Microsoft Visual Studio 10.0\VC'
 msvc_bin = 'D:\Programs\Environment\MSVC10\Program Files\Microsoft Visual Studio 10.0\VC\bin'
@@ -42,6 +45,7 @@ project_dir = "build/ghidra"
 
 [target.config_tool]
 name = "ConfigTool"
+pdb_path = 'C:\home\Sunfish\tf026-madoka\ConfigTool.pdb'
 original_exe = "orig/gs_1.1/ConfigTool.exe"
 expected_sha256 = "7d4a6d012e4112ebb072ce9ae6cbe1021c553fd692cd7c6bbc0fbbe30b0c91d6"
 expected_size = 471040

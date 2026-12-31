@@ -1,4 +1,5 @@
 ﻿#include "DirectInput.h"
+#include "FilePath.h"
 #include <cstring>
 
 CDirectInput g_input;
@@ -165,6 +166,13 @@ void CDirectInput::UpdateMouse()
             m_pMouse->Acquire();
         }
     }
+}
+
+// 主程序在 0x004188EB 和 0x0045DAA3 取得鼠标的客户区坐标。
+void CDirectInput::GetMousePosition(POINT* point)
+{
+    GetCursorPos(point);
+    ScreenToClient(g_modulePath.m_hWnd, point);
 }
 
 bool CDirectInput::InitMouse()

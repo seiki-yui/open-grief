@@ -1,4 +1,6 @@
 ﻿#include "FilePath.h"
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <boost/filesystem.hpp>
 
@@ -48,4 +50,44 @@ void CModulePath::GetRelativePath(const char* fileName, std::string& result) con
         path.normalize();
         result = path.string();
     }
+}
+
+// 字符缓冲区重载按静态库中 strncpy_s 的依赖推断。
+void CModulePath::GetRelativePath(const char* fileName, char* result, size_t size) const
+{
+    std::string path;
+    GetRelativePath(fileName, path);
+    strncpy_s(result, size, path.c_str(), _TRUNCATE);
+}
+
+// 主程序在进入主循环前将工作目录切到可执行文件所在目录。
+void SetModuleDirectory()
+{
+    char fileName[MAX_PATH];
+    GetModuleFileNameA(NULL, fileName, MAX_PATH);
+    char* separator = strrchr(fileName, '\\');
+    if (separator != NULL)
+    {
+        separator[1] = '\0';
+        SetCurrentDirectoryA(fileName);
+    }
+}
+
+void GetDirectoryName(const char* fileName, char* directory, size_t size)
+{
+    char path[MAX_PATH];
+    _splitpath_s(fileName, directory, size, path, MAX_PATH, NULL, 0, NULL, 0);
+    strcat_s(directory, size, path);
+}
+
+// 共享文件写入接口为暂定还原。配置工具保存设置时使用 CFileWriter。
+bool SaveBinaryFile(const char* fileName, const void* data, size_t size)
+{
+    FILE* file;
+    if (fopen_s(&file, fileName, "wb") != 0)
+    {
+        return false;
+    }
+    size_t written = fwrite(data, 1, size, file);
+    return fclose(file) == 0 && written == size;
 }
