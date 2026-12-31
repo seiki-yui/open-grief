@@ -11,7 +11,7 @@ public:
 
 protected:
     void ResetKeyDefaults();
-    void FocusNextEdit(HWND hCurrent);
+    static void FocusNextEdit(HWND hCurrent);
 
     bool OnInitDialog(WPARAM wParam, LPARAM lParam);
     bool OnClose(WPARAM wParam, LPARAM lParam);

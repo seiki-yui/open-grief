@@ -99,23 +99,23 @@ bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
     GetClientRect(m_hTab, &rc);
     SendMessageA(m_hTab, TCM_ADJUSTRECT, FALSE, reinterpret_cast<LPARAM>(&rc));
 
-    HWND hKey = m_keyDialog.CreateModeless(
+    m_keyDialog.CreateModeless(
         reinterpret_cast<HINSTANCE>(GetWindowLongA(m_hWnd, GWL_HINSTANCE)),
         MAKEINTRESOURCEA(103), m_hTab);
-    if (IsWindow(hKey))
+    if (IsWindow(m_keyDialog.GetHandle()))
     {
-        ShowWindow(hKey, SW_SHOW);
+        ShowWindow(m_keyDialog.GetHandle(), SW_SHOW);
     }
-    MoveWindow(hKey, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, TRUE);
+    MoveWindow(m_keyDialog.GetHandle(), rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, TRUE);
 
-    HWND hPad = m_padDialog.CreateModeless(
+    m_padDialog.CreateModeless(
         reinterpret_cast<HINSTANCE>(GetWindowLongA(m_hWnd, GWL_HINSTANCE)),
         MAKEINTRESOURCEA(104), m_hTab);
-    if (IsWindow(hPad))
+    if (IsWindow(m_padDialog.GetHandle()))
     {
-        ShowWindow(hPad, SW_HIDE);
+        ShowWindow(m_padDialog.GetHandle(), SW_HIDE);
     }
-    MoveWindow(hPad, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, TRUE);
+    MoveWindow(m_padDialog.GetHandle(), rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, TRUE);
 
     for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
     {
@@ -134,7 +134,7 @@ bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
     CFileReader reader;
     if (reader.Open("keyconfig.dat"))
     {
-        for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
+        for (unsigned int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
             if (!reader.ReadData(&m_keyDialog.GetEdit(i).GetValueRef(), sizeof(int)))
             {
@@ -144,7 +144,7 @@ bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
         reader.ReadData(&padSel[0], sizeof(int));
         reader.ReadData(&padSel[1], sizeof(int));
         reader.ReadData(&padSel[2], sizeof(int));
-        for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
+        for (unsigned int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
             if (!reader.ReadData(&m_padDialog.GetEdit(i).GetValueRef(), sizeof(int)))
             {
@@ -223,8 +223,7 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
     CInputEdit* pKeyEdit = m_keyDialog.FindEditByHwnd(GetFocus());
     if (pKeyEdit != NULL)
     {
-        bool keyHandled = false;
-        for (int i = 0; i < 256; ++i)
+        for (unsigned int i = 0; i < 256; ++i)
         {
             if (i == 0x94 || i == 0x3A || i == 0x70)
             {
@@ -234,22 +233,18 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
             {
                 pKeyEdit->SetValue(-1);
                 pKeyEdit->SetDeviceType(-1);
-                keyHandled = true;
-                break;
+                FocusNextEdit(pKeyEdit->GetHandle());
+                m_waitRelease = true;
+                return true;
             }
             if ((keys[i] & 0x80) != 0)
             {
                 pKeyEdit->SetValue(i);
                 pKeyEdit->SetDeviceType(-1);
-                keyHandled = true;
-                break;
+                FocusNextEdit(pKeyEdit->GetHandle());
+                m_waitRelease = true;
+                return true;
             }
-        }
-        if (keyHandled)
-        {
-            FocusNextEdit(pKeyEdit->GetHandle());
-            m_waitRelease = true;
-            return true;
         }
     }
 
@@ -267,14 +262,7 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
                 break;
             }
         }
-        if ((keys[DIK_ESCAPE] & 0x80) != 0 || GetAsyncKeyState(VK_ESCAPE) < 0)
-        {
-            pPadEdit->SetValue(-1);
-            pPadEdit->SetDeviceType(1);
-            FocusNextEdit(pPadEdit->GetHandle());
-            m_waitRelease = true;
-        }
-        else
+        if ((keys[DIK_ESCAPE] & 0x80) == 0 && GetAsyncKeyState(VK_ESCAPE) >= 0)
         {
             int btn = GetPressedPadInput(padSel);
             if (btn >= 0)
@@ -284,6 +272,13 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
                 FocusNextEdit(pPadEdit->GetHandle());
                 m_waitRelease = true;
             }
+        }
+        else
+        {
+            pPadEdit->SetValue(-1);
+            pPadEdit->SetDeviceType(1);
+            FocusNextEdit(pPadEdit->GetHandle());
+            m_waitRelease = true;
         }
     }
     return true;
@@ -322,7 +317,7 @@ bool CConfigDialog::OnOK(WPARAM /*wParam*/, LPARAM /*lParam*/)
     CFileWriter writer;
     if (writer.Open("keyconfig.dat"))
     {
-        for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
+        for (unsigned int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
             if (!writer.WriteData(&m_keyDialog.GetEdit(i).GetValueRef(), sizeof(int)))
             {
@@ -335,7 +330,7 @@ bool CConfigDialog::OnOK(WPARAM /*wParam*/, LPARAM /*lParam*/)
         writer.WriteData(&pad1, sizeof(pad1));
         int pad2 = static_cast<int>(SendMessageA(GetDlgItem(m_padDialog.GetHandle(), g_PadComboIds[2]), CB_GETCURSEL, 0, 0));
         writer.WriteData(&pad2, sizeof(pad2));
-        for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
+        for (unsigned int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
             if (!writer.WriteData(&m_padDialog.GetEdit(i).GetValueRef(), sizeof(int)))
             {

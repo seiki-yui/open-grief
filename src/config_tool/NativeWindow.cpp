@@ -82,7 +82,7 @@ bool CNativeWindow::Unsubclass()
     {
         return false;
     }
-    std::map<HWND, CNativeWindow*>& wmap = GetWindowMap();
+    std::map<HWND, CNativeWindow*> wmap = GetWindowMap();
     std::map<HWND, CNativeWindow*>::iterator it = wmap.find(m_hWnd);
     if (it != wmap.end())
     {
@@ -97,78 +97,74 @@ bool CNativeWindow::Unsubclass()
 LRESULT CALLBACK CNativeWindow::WindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     LRESULT result = 0;
-    if (msg == WM_SYSCOMMAND)
+    switch (msg)
     {
+    case WM_SYSCOMMAND:
         if (wParam == SC_MINIMIZE)
         {
             SetFocus(NULL);
         }
-    }
-    else if (msg == WM_ACTIVATE)
-    {
+        break;
+    case WM_ACTIVATE:
         if (wParam == 0)
         {
             SetFocus(NULL);
         }
-    }
-    else if (msg == WM_SHOWWINDOW)
-    {
+        break;
+    case WM_SHOWWINDOW:
         if (wParam == 0)
         {
             SetFocus(NULL);
         }
+        break;
     }
 
     std::map<HWND, CNativeWindow*>& wmap = GetWindowMap();
     std::map<HWND, CNativeWindow*>::iterator it = wmap.find(hWnd);
-    if (it == wmap.end())
+    if (it != wmap.end())
     {
-        return DefWindowProcA(hWnd, msg, wParam, lParam);
-    }
+        WNDPROC prev = it->second->m_prevWndProc;
+        it->second->m_notifyResult = 0;
+        bool handled = it->second->OnMessage(hWnd, msg, wParam, lParam, &result);
 
-    CNativeWindow* self = it->second;
-    self->m_notifyResult = 0;
-    WNDPROC prev = self->m_prevWndProc;
-    bool handled = self->OnMessage(hWnd, msg, wParam, lParam, &result);
+        it = wmap.find(hWnd);
+        if (it != wmap.end())
+        {
+            if (msg == WM_DESTROY)
+            {
+                it->second->Unsubclass();
+                wmap.erase(it);
+            }
+            else if (msg == WM_GETDLGCODE)
+            {
+                return it->second->m_dlgCode;
+            }
+            else if (handled && msg == WM_NOTIFY)
+            {
+                return it->second->m_notifyResult;
+            }
+            else if ((msg == WM_CTLCOLORDLG || msg == WM_CTLCOLORSTATIC || msg == WM_CTLCOLOREDIT) &&
+                     it->second->m_hBrush != NULL)
+            {
+                return reinterpret_cast<LRESULT>(it->second->m_hBrush);
+            }
 
-    it = wmap.find(hWnd);
-    if (it == wmap.end())
-    {
-        if (!handled)
+            if (!handled)
+            {
+                if (prev != NULL)
+                {
+                    return CallWindowProcA(prev, hWnd, msg, wParam, lParam);
+                }
+                return DefWindowProcA(hWnd, msg, wParam, lParam);
+            }
+        }
+        else if (!handled)
         {
             return DefWindowProcA(hWnd, msg, wParam, lParam);
         }
         return (msg != WM_CREATE) ? result : 0;
     }
-
-    self = it->second;
-    if (msg == WM_DESTROY)
-    {
-        self->Unsubclass();
-    }
-    else if (msg == WM_GETDLGCODE)
-    {
-        return self->m_dlgCode;
-    }
-    else if (handled && msg == WM_NOTIFY)
-    {
-        return self->m_notifyResult;
-    }
-    else if ((msg == WM_CTLCOLORDLG || msg == WM_CTLCOLORSTATIC || msg == WM_CTLCOLOREDIT) &&
-             self->m_hBrush != NULL)
-    {
-        return reinterpret_cast<LRESULT>(self->m_hBrush);
-    }
-
-    if (!handled)
-    {
-        if (prev != NULL)
-        {
-            return CallWindowProcA(prev, hWnd, msg, wParam, lParam);
-        }
-        return DefWindowProcA(hWnd, msg, wParam, lParam);
-    }
-    return (msg != WM_CREATE) ? result : 0;
+    return DefWindowProcA(hWnd, msg, wParam, lParam);
 }
 
 CNativeDialog::CNativeDialog()
