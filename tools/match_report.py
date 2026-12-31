@@ -1,16 +1,9 @@
 #!/usr/bin/env python3
-"""函数级重定位掩码字节比对工具（专用于 LTCG 链接后逐函数匹配度体检）。
+"""原生链接后按 CSV 中标记为 track 的目标进行函数比对。"""
 
-原理：
-- 读取 build/ConfigTool.map 获取重建 EXE 中各函数符号与 VA；
-- 读取原版与重建 EXE 的 .reloc 表，将指令中的绝对地址重定位字节与 E8/E9 相对跳转偏移掩码为通配；
-- 同时输出同位置掩码匹配率与 difflib 对齐相似度，支持 --diff <关键字> 打印首个差异与字节流。
-
-用法：
-    python tools/match_report.py
-    python tools/match_report.py --diff OnPaint
-"""
-
+import argparse
+import csv
+import tomllib
 import difflib
 import os
 import re
@@ -24,61 +17,27 @@ ORIG_EXE = os.path.join(ROOT, "orig", "gs_1.1", "ConfigTool.exe")
 BUILT_EXE = os.path.join(ROOT, "build", "ConfigTool.exe")
 BUILT_MAP = os.path.join(ROOT, "build", "ConfigTool.map")
 
-# (原版VA, 原版长度, 可读名称, map符号匹配正则)
-TARGET_FUNCS = [
-    (0x00401770, 60, "CFileReader::Open(const char*)", r"Open@CFileReader@@UAE_NPBD@Z"),
-    (0x004017B0, 37, "CFileReader::Read", r"Read@CFileReader@@UAE_NPAXK@Z"),
-    (0x004017E0, 4, "CFileReader::GetReadBytes", r"GetReadBytes@CFileReader@@UBEKXZ"),
-    (0x004017F0, 13, "CFileReader::GetFileSize", r"GetFileSize@CFileReader@@UBEKXZ"),
-    (0x00401850, 63, "CFileWriter::Open(const char*)", r"Open@CFileWriter@@UAE_NPBD@Z"),
-    (0x00401890, 26, "CFileReader/Writer::Open(string)", r"Open@CFileReader@@UAE_NABV"),
-    (0x004018B0, 26, "CFileReader/Writer::Close", r"Close@CFileReader@@UAEXXZ"),
-    (0x004018D0, 37, "CFileWriter::Write", r"Write@CFileWriter@@UAE_NPBXK@Z"),
-    (0x00401900, 27, "CFileReader/Writer::Seek", r"Seek@CFileReader@@UAEXJK@Z"),
-    (0x00401950, 95, "ResetConfigDefaults", r"ResetConfigDefaults@@YAXXZ"),
-    (0x004019B0, 237, "LoadConfigFile", r"LoadConfigFile@@YA_NXZ"),
-    (0x00401AA0, 219, "SaveConfigFile", r"SaveConfigFile@@YA_NXZ"),
-    (0x00401BC0, 106, "GetPressedPadInput", r"GetPressedPadInput@@YAHH@Z"),
-    (0x00401C30, 260, "CInputEdit::CInputEdit", r"\?\?0CInputEdit@@QAE@XZ"),
-    (0x00401D40, 55, "CInputEdit::~CInputEdit", r"\?\?1CInputEdit@@UAE@XZ"),
-    (0x00401DD0, 369, "CInputEdit::OnPaint", r"OnPaint@CInputEdit@@"),
-    (0x00401FB0, 362, "CInputDialog::CInputDialog", r"\?\?0CInputDialog@@QAE@XZ"),
-    (0x00402120, 228, "CInputDialog::~CInputDialog", r"\?\?1CInputDialog@@UAE@XZ"),
-    (0x00402210, 623, "CInputDialog::OnInitDialog", r"OnInitDialog@CInputDialog@@"),
-    (0x00402480, 133, "CInputDialog::OnMessage", r"OnMessage@CInputDialog@@"),
-    (0x004025A0, 245, "CConfigDialog::CConfigDialog", r"\?\?0CConfigDialog@@QAE@XZ"),
-    (0x004026A0, 1586, "CConfigDialog::OnInitDialog", r"OnInitDialog@CConfigDialog@@"),
-    (0x00402CE0, 226, "CConfigDialog::ResetKeyDefaults", r"ResetKeyDefaults@CConfigDialog@@"),
-    (0x00402DD0, 156, "CConfigDialog::OnTabChange", r"OnTabChange@CConfigDialog@@"),
-    (0x00402E70, 142, "CConfigDialog::FocusNextEdit", r"FocusNextEdit@CConfigDialog@@"),
-    (0x00402F00, 624, "CConfigDialog::OnTimer", r"OnTimer@CConfigDialog@@"),
-    (0x00403180, 170, "CConfigDialog::OnHScroll", r"OnHScroll@CConfigDialog@@"),
-    (0x00403230, 218, "CConfigDialog::OnDefault", r"OnDefault@CConfigDialog@@"),
-    (0x00403310, 512, "CConfigDialog::OnOK", r"OnOK@CConfigDialog@@"),
-    (0x00403510, 21, "CConfigDialog::OnCancel", r"OnCancel@CConfigDialog@@"),
-    (0x00403530, 51, "CConfigDialog::OnClose", r"OnClose@CConfigDialog@@"),
-    (0x00403570, 22, "CConfigDialog::OnDestroy", r"OnDestroy@CConfigDialog@@"),
-    (0x00403590, 128, "CConfigDialog::`scalar dtor'", r"\?\?_GCConfigDialog@@UAEPAXI@Z"),
-    (0x00403610, 428, "WinMain", r"_WinMain@16"),
-    (0x00408390, 142, "InitDirectInput", r"InitDirectInput@@YG_NPAUHWND__@@PAUHINSTANCE__@@@Z|InitDirectInput@@YA_NPAUHWND__@@PAUHINSTANCE__@@@Z"),
-    (0x00408420, 331, "ReleaseDirectInput", r"ReleaseDirectInput@@YAXXZ"),
-    (0x00408570, 188, "InitKeyboard", r"InitKeyboard@@YA_NXZ"),
-    (0x00408630, 116, "UpdateGamepads", r"UpdateGamepads@@YAXXZ"),
-    (0x004086B0, 98, "GetGamepadName", r"GetGamepadName@@YA"),
-    (0x00408720, 361, "IsPadInputPressed", r"CheckPadInput@@YAEPBUDIJOYSTATE@@H@Z"),
-    (0x004088D0, 515, "EnumJoyCallback", r"EnumJoyCallback@"),
-    (0x00408AE0, 108, "EnumAxesCallback", r"EnumAxesCallback@"),
-    (0x004099A0, 331, "CNativeDialog::DialogProc", r"DialogProc@CNativeDialog@@"),
-    (0x00409D00, 354, "CNativeWindow::CNativeWindow", r"\?\?0CNativeWindow@@QAE@XZ"),
-    (0x00409EA0, 229, "CNativeWindow::~CNativeWindow", r"\?\?1CNativeWindow@@UAE@XZ"),
-    (0x00409F90, 372, "CNativeWindow::WindowProc", r"WindowProc@CNativeWindow@@"),
-    (0x0040A120, 224, "CNativeWindow::OnMessage", r"OnMessage@CNativeWindow@@"),
-    (0x0040A200, 223, "CNativeWindow::Unsubclass", r"Unsubclass@CNativeWindow@@"),
-    (0x0040CBE0, 94, "windows_file_codecvt::do_in", r"do_in@windows_file_codecvt@@"),
-    (0x0040CC40, 98, "windows_file_codecvt::do_out", r"do_out@windows_file_codecvt@@"),
-    (0x0040D850, 375, "generic_error_category::message", r"message@generic_error_category@"),
-    (0x0040D9D0, 422, "system_error_category::message", r"message@system_error_category@"),
-]
+sys.path.insert(0, os.path.join(ROOT, "build", "python"))
+try:
+    import capstone
+except ImportError:
+    raise SystemExit("需要 Capstone 5，请按 docs/research/configtool.md 的离线步骤安装。")
+
+
+def load_targets():
+    with open(os.path.join(ROOT, "config", "project.toml"), "rb") as f:
+        cfg = tomllib.load(f)["target"]["config_tool"]
+    with open(os.path.join(ROOT, cfg["symbols_csv"]), encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            if row["status"] != "track":
+                continue
+            # 匿名命名空间标识随路径变化，仅在查找 MAP 符号时忽略。
+            name = re.escape(row["mangled"])
+            pattern = re.sub(r"0x[0-9a-fA-F]{8}@", "0x[0-9a-fA-F]{8}@", name)
+            yield int(row["address"], 16), int(row["size"]), row["name"], "^" + pattern + "$"
+
+
+TARGET_FUNCS = list(load_targets())
 
 
 def parse_reloc_rvas(data: bytes, pe_info: dict) -> set[int]:
@@ -156,21 +115,39 @@ def strip_trailing_jumptable(code: bytes, base_va: int, img_base: int, relocs: s
 
 
 def mask_func(code: bytes, base_va: int, img_base: int, relocs: set[int]) -> list[int | None]:
-    """将重定位地址字节以及 E8/E9 相对跳转的目标偏移掩码为 None。"""
-    masked: list[int | None] = list(code)
-    base_rva = base_va - img_base
-    for i in range(len(code)):
-        if (base_rva + i) in relocs:
-            masked[i] = None
-    i = 0
-    while i + 5 <= len(code):
-        if code[i] in (0xE8, 0xE9):
-            for k in range(1, 5):
-                masked[i + k] = None
-            i += 5
-        else:
-            i += 1
+    """仅掩盖 HIGHLOW 地址及跨函数直接调用和跳转的 rel32 字段。"""
+    masked = [None if base_va - img_base + i in relocs else b for i, b in enumerate(code)]
+    decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    end = 0
+    for addr, size, _, _ in decoder.disasm_lite(code, base_va):
+        start = addr - base_va
+        end = start + size
+        if size == 5 and code[start] in (0xE8, 0xE9):
+            dest = end + struct.unpack_from("<i", code, start + 1)[0]
+            if not 0 <= dest < len(code):
+                masked[start + 1:end] = [None] * 4
+    if not code or end != len(code):
+        raise ValueError(f"0x{base_va:08x}+0x{end:x} 指令不完整，请核对函数范围")
     return masked
+
+
+def known_refs(code, va, pe, relocs, names):
+    """标识已知函数和导入槽引用，未定位目标留待人工验证。"""
+    refs = {}
+    decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    for addr, size, _, _ in decoder.disasm_lite(code, va):
+        i = addr - va
+        if size == 5 and code[i] in (0xE8, 0xE9):
+            dest = addr + size + struct.unpack_from("<i", code, i + 1)[0]
+            if dest in names:
+                refs[i + 1] = names[dest]
+    for i in range(len(code) - 3):
+        if va - pe["image_base"] + i not in relocs:
+            continue
+        dest = struct.unpack_from("<I", code, i)[0]
+        if dest in pe["iat_names"]:
+            refs[i] = pe["iat_names"][dest]
+    return refs
 
 
 def parse_map(map_path: str) -> list[tuple[int, str]]:
@@ -195,9 +172,13 @@ def main() -> int:
         print("错误: 缺少原版 EXE、build/ConfigTool.exe 或 build/ConfigTool.map")
         return 1
 
-    diff_filter = None
-    if len(sys.argv) >= 3 and sys.argv[1] == "--diff":
-        diff_filter = sys.argv[2].lower()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--diff", help="仅显示含指定关键词的函数和首个差异")
+    parser.add_argument("--check", action="store_true", help="已验收函数退化时返回非零")
+    args = parser.parse_args()
+    if args.check and args.diff:
+        parser.error("--check 必须检查完整目标集")
+    diff_filter = (args.diff or "").lower()
 
     orig_data = open(ORIG_EXE, "rb").read()
     built_data = open(BUILT_EXE, "rb").read()
@@ -207,21 +188,30 @@ def main() -> int:
     b_rel = parse_reloc_rvas(built_data, b_pe)
     syms = parse_map(BUILT_MAP)
 
-    exact_cnt = 0
-    found_cnt = 0
+    located = {}
+    for _, _, label, pattern in TARGET_FUNCS:
+        rx = re.compile(pattern)
+        matches = {va for va, nm in syms if rx.fullmatch(nm)}
+        if len(matches) > 1:
+            raise ValueError(f"{label} 对应多个 MAP 地址")
+        if matches:
+            located[label] = matches.pop()
+    orig_names = {va: label for va, _, label, _ in TARGET_FUNCS}
+    built_names = {va: label for label, va in located.items()}
+    passed = set()
+    raw_count = found_cnt = total = 0
     print(f"{'函数名称':36s} {'原版B':>5s} {'重建B':>5s} {'同位率':>7s} {'对齐率':>7s}  {'状态/说明'}")
     print("-" * 92)
-    for o_va, o_len, label, sym_re in TARGET_FUNCS:
+    for o_va, o_len, label, _ in TARGET_FUNCS:
         if diff_filter and diff_filter not in label.lower():
             continue
-        rx = re.compile(sym_re)
-        idx = next((i for i, (_, nm) in enumerate(syms) if rx.search(nm)), None)
-        if idx is None:
+        total += 1
+        if label not in located:
             print(f"{label:36s} {o_len:5d} {'-':>5s} {'-':>7s} {'-':>7s}  [未找到/被内联或折叠]")
             continue
         found_cnt += 1
-        b_va = syms[idx][0]
-        next_va = next((va for va, _ in syms[idx + 1 :] if va > b_va), None)
+        b_va = located[label]
+        next_va = next((va for va, _ in syms if va > b_va), None)
         b_end = (
             next_va
             if next_va is not None
@@ -235,7 +225,7 @@ def main() -> int:
         bm = mask_func(b_raw, b_va, b_pe["image_base"], b_rel)
 
         common = min(len(om), len(bm))
-        same = sum(1 for i in range(common) if om[i] is None or bm[i] is None or om[i] == bm[i])
+        same = sum(1 for i in range(common) if om[i] == bm[i])
         denom = max(len(om), len(bm), 1)
         pos_pct = same * 100.0 / denom
 
@@ -244,15 +234,26 @@ def main() -> int:
         bt = [-1 if x is None else x for x in bm]
         align_pct = difflib.SequenceMatcher(None, ot, bt).ratio() * 100.0
 
-        is_exact = len(om) == len(bm) and same == len(om)
+        is_exact = om == bm
+        tag = f"b_va=0x{b_va:08x}"
         if is_exact:
-            exact_cnt += 1
-        tag = "EXACT!" if is_exact else f"b_va=0x{b_va:08x}"
+            old = known_refs(o_raw, o_va, o_pe, o_rel, orig_names)
+            new = known_refs(b_raw, b_va, b_pe, b_rel, built_names)
+            if old != new:
+                tag = "已知引用目标不同"
+            else:
+                passed.add(label)
+                tag = "EXACT!"
+        if o_raw == b_raw:
+            raw_count += 1
+            tag += " RAW"
         print(f"{label:36s} {len(om):5d} {len(bm):5d} {pos_pct:6.2f}% {align_pct:6.2f}%  {tag}")
 
+        if diff_filter and is_exact and old != new:
+            print(f"  原版引用 {old}\n  重建引用 {new}")
         if diff_filter:
             first_diff = next(
-                (i for i in range(common) if om[i] is not None and bm[i] is not None and om[i] != bm[i]),
+                (i for i in range(common) if om[i] != bm[i]),
                 common if len(om) != len(bm) else None,
             )
             print(f"  首个差异偏移: {f'+0x{first_diff:x} ({first_diff})' if first_diff is not None else '无'}")
@@ -263,7 +264,14 @@ def main() -> int:
             print(f"  BUILT [0x{lo:x}..]: {fmt_masked(bm[lo:hi_b])}")
 
     print("-" * 92)
-    print(f"统计: 目标 {len(TARGET_FUNCS)} 项 | 已定位 {found_cnt} 项 | 100% 掩码完全匹配 {exact_cnt} 项")
+    print(f"统计: 目标 {total} 项 | 已定位 {found_cnt} 项 | 掩码及已知引用匹配 {len(passed)} 项 | 原始字节相同 {raw_count} 项")
+    if args.check:
+        path = os.path.join(ROOT, "config", "configtool_baseline.txt")
+        with open(path, encoding="utf-8") as f:
+            missing = set(f.read().splitlines()) - passed
+        if missing:
+            print("以下已验收函数退化或缺失", sorted(missing))
+            return 1
     return 0
 
 

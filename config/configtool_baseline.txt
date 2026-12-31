@@ -1,0 +1,34 @@
+CFileReader::Open(const char*)
+CFileReader::Read
+CFileReader::GetReadBytes
+CFileReader::GetFileSize
+CFileWriter::Open(const char*)
+CFileReader/Writer::Open(string)
+CFileReader/Writer::Close
+CFileWriter::Write
+CFileReader/Writer::Seek
+ResetConfigDefaults
+LoadConfigFile
+SaveConfigFile
+CInputEdit::CInputEdit
+CInputEdit::~CInputEdit
+CInputDialog::CInputDialog
+CConfigDialog::CConfigDialog
+CConfigDialog::ResetKeyDefaults
+CConfigDialog::FocusNextEdit
+CConfigDialog::OnDefault
+CConfigDialog::OnCancel
+CConfigDialog::OnDestroy
+WinMain
+InitKeyboard
+UpdateGamepads
+GetGamepadName
+EnumAxesCallback
+CNativeDialog::DialogProc
+CNativeWindow::CNativeWindow
+CNativeWindow::~CNativeWindow
+CNativeWindow::Unsubclass
+windows_file_codecvt::do_in
+windows_file_codecvt::do_out
+generic_error_category::message
+system_error_category::message

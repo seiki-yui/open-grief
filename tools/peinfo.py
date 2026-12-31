@@ -136,6 +136,7 @@ def parse_pe(data: bytes) -> dict:
 
     # 导入表
     imports = []
+    iat_names = {}
     imp_rva, _ = dds["Import"]
     if imp_rva:
         off = rva2off(imp_rva)
@@ -159,6 +160,8 @@ def parse_pe(data: bytes) -> dict:
                     funcs.append(fname)
                 toff += 4
             imports.append((dll, funcs))
+            for index, func in enumerate(funcs):
+                iat_names[img_base + iat + 4 * index] = f"{dll}!{func}"
             off += 20
 
     # 导出表
@@ -215,6 +218,7 @@ def parse_pe(data: bytes) -> dict:
         "sections": sections,
         "pdb_path": pdb_path,
         "imports": imports,
+        "iat_names": iat_names,
         "exports": exports,
         "rtti": rtti,
     }
