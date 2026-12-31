@@ -26,6 +26,6 @@ protected:
     HBRUSH m_hBrushWhite;                     // +0x48
     HBRUSH m_hBrushRed;                       // +0x4C
     CInputEdit m_edits[kTotalBindings];       // +0x50 (27 * 0x5C = 0x9B4)
-    std::map<UINT, CInputEdit*> m_idToEdit;   // +0xA04
+    std::map<int, CInputEdit*> m_idToEdit;    // +0xA04
     std::map<HWND, CInputEdit*> m_hwndToEdit; // +0xA14
 };

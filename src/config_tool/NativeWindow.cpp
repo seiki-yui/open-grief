@@ -93,17 +93,26 @@ bool CNativeWindow::Unsubclass()
 LRESULT CALLBACK CNativeWindow::WindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     LRESULT result = 0;
-    if (msg == WM_SYSCOMMAND && wParam == SC_MINIMIZE)
+    if (msg == WM_SYSCOMMAND)
     {
-        SetFocus(NULL);
+        if (wParam == SC_MINIMIZE)
+        {
+            SetFocus(NULL);
+        }
     }
-    else if (msg == WM_ACTIVATE && wParam == 0)
+    else if (msg == WM_ACTIVATE)
     {
-        SetFocus(NULL);
+        if (wParam == 0)
+        {
+            SetFocus(NULL);
+        }
     }
-    else if (msg == WM_SHOWWINDOW && wParam == 0)
+    else if (msg == WM_SHOWWINDOW)
     {
-        SetFocus(NULL);
+        if (wParam == 0)
+        {
+            SetFocus(NULL);
+        }
     }
 
     std::map<HWND, CNativeWindow*>& wmap = GetWindowMap();

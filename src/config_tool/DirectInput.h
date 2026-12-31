@@ -5,7 +5,7 @@
 #include <string>
 
 // DirectInput8 COM 封装模块（键盘 + 多手柄轮询，无 DINPUT8.dll 动态导入）
-bool InitDirectInput(HWND hWnd, HINSTANCE hInst);
+bool __stdcall InitDirectInput(HWND hWnd, HINSTANCE hInst);
 bool InitKeyboard();
 void EnumGamepads();
 void ReleaseDirectInput();

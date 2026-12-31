@@ -9,18 +9,17 @@ public:
     CConfigDialog();
 
 protected:
-    void ResetKeyDefaults();
-    void FocusNextEdit(HWND hCurrent);
-
     bool OnInitDialog(WPARAM wParam, LPARAM lParam);
-    bool OnClose(WPARAM wParam, LPARAM lParam);
-    bool OnDestroy(WPARAM wParam, LPARAM lParam);
+    void ResetKeyDefaults();
+    bool OnTabChange(NMHDR* pnm);
+    void FocusNextEdit(HWND hCurrent);
     bool OnTimer(WPARAM wParam, LPARAM lParam);
     bool OnHScroll(WPARAM wParam, LPARAM lParam);
     bool OnDefault(WPARAM wParam, LPARAM lParam);
     bool OnOK(WPARAM wParam, LPARAM lParam);
     bool OnCancel(WPARAM wParam, LPARAM lParam);
-    bool OnTabChange(NMHDR* pnm);
+    bool OnClose(WPARAM wParam, LPARAM lParam);
+    bool OnDestroy(WPARAM wParam, LPARAM lParam);
 
     HWND m_hTab;                 // +0x48
     CInputDialog m_keyDialog;    // +0x4C

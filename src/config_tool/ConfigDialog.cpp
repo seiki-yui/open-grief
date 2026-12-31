@@ -341,53 +341,6 @@ CConfigDialog::CConfigDialog()
     RegisterNotify(1076, TCN_SELCHANGE, &CConfigDialog::OnTabChange, this);
 }
 
-void CConfigDialog::ResetKeyDefaults()
-{
-    for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
-    {
-        m_keyDialog.GetEdit(i).SetDeviceType(-1);
-        m_keyDialog.GetEdit(i).SetValue(-1);
-        m_padDialog.GetEdit(i).SetDeviceType(1);
-        m_padDialog.GetEdit(i).SetValue(-1);
-    }
-    // P1 默认键盘（方向键 + Z/X/C/A/Q）
-    m_keyDialog.GetEdit(0).SetValue(200);   // DIK_UP
-    m_keyDialog.GetEdit(1).SetValue(208);   // DIK_DOWN
-    m_keyDialog.GetEdit(2).SetValue(203);   // DIK_LEFT
-    m_keyDialog.GetEdit(3).SetValue(205);   // DIK_RIGHT
-    m_keyDialog.GetEdit(4).SetValue(44);    // DIK_Z
-    m_keyDialog.GetEdit(5).SetValue(45);    // DIK_X
-    m_keyDialog.GetEdit(6).SetValue(46);    // DIK_C
-    m_keyDialog.GetEdit(7).SetValue(30);    // DIK_A
-    m_keyDialog.GetEdit(8).SetValue(16);    // DIK_Q
-    // P1 默认手柄（POV 方向 + Button 0..4）
-    m_padDialog.GetEdit(0).SetValue(0x20C);
-    m_padDialog.GetEdit(1).SetValue(0x20E);
-    m_padDialog.GetEdit(2).SetValue(0x20F);
-    m_padDialog.GetEdit(3).SetValue(0x20D);
-    m_padDialog.GetEdit(4).SetValue(0x300);
-    m_padDialog.GetEdit(5).SetValue(0x301);
-    m_padDialog.GetEdit(6).SetValue(0x302);
-    m_padDialog.GetEdit(7).SetValue(0x303);
-    m_padDialog.GetEdit(8).SetValue(0x304);
-}
-
-void CConfigDialog::FocusNextEdit(HWND hCurrent)
-{
-    HMENU curId = GetMenu(hCurrent);
-    for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
-    {
-        if (reinterpret_cast<HMENU>(g_EditCtrlIds[i]) == curId)
-        {
-            HWND hCur = GetDlgItem(GetParent(hCurrent), g_EditCtrlIds[i]);
-            HWND hNext = GetDlgItem(GetParent(hCurrent), g_EditCtrlIds[(i + 1) % CInputDialog::kTotalBindings]);
-            SetFocus(hNext);
-            InvalidateRect(hCur, NULL, FALSE);
-            InvalidateRect(hNext, NULL, FALSE);
-        }
-    }
-}
-
 bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
     CFileReader reader;
@@ -480,24 +433,67 @@ bool CConfigDialog::OnInitDialog(WPARAM /*wParam*/, LPARAM /*lParam*/)
     return true;
 }
 
-bool CConfigDialog::OnClose(WPARAM /*wParam*/, LPARAM /*lParam*/)
+void CConfigDialog::ResetKeyDefaults()
 {
-    // Shift-JIS: "変更を保存せずに終了します。\nよろしいですか？" / "確認"
-    if (MessageBoxA(m_hWnd,
-            "\x95\xcf\x8d\x58\x82\xf0\x95\xdb\x91\xb6\x82\xb9\x82\xb8\x82\xc9\x8f\x49\x97\xb9\x82\xb5\x82\xdc\x82\xb7\x81\x42\n\x82\xe6\x82\xeb\x82\xb5\x82\xa2\x82\xc5\x82\xb7\x82\xa9\x81\x48",
-            "\x8a\x6d\x94\x46",
-            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES)
+    for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
     {
-        EndDialog(m_hWnd, 1);
+        m_keyDialog.GetEdit(i).SetDeviceType(-1);
+        m_keyDialog.GetEdit(i).SetValue(-1);
+        m_padDialog.GetEdit(i).SetDeviceType(1);
+        m_padDialog.GetEdit(i).SetValue(-1);
+    }
+    // P1 默认键盘（方向键 + Z/X/C/A/Q）
+    m_keyDialog.GetEdit(0).SetValue(200);   // DIK_UP
+    m_keyDialog.GetEdit(1).SetValue(208);   // DIK_DOWN
+    m_keyDialog.GetEdit(2).SetValue(203);   // DIK_LEFT
+    m_keyDialog.GetEdit(3).SetValue(205);   // DIK_RIGHT
+    m_keyDialog.GetEdit(4).SetValue(44);    // DIK_Z
+    m_keyDialog.GetEdit(5).SetValue(45);    // DIK_X
+    m_keyDialog.GetEdit(6).SetValue(46);    // DIK_C
+    m_keyDialog.GetEdit(7).SetValue(30);    // DIK_A
+    m_keyDialog.GetEdit(8).SetValue(16);    // DIK_Q
+    // P1 默认手柄（POV 方向 + Button 0..4）
+    m_padDialog.GetEdit(0).SetValue(0x20C);
+    m_padDialog.GetEdit(1).SetValue(0x20E);
+    m_padDialog.GetEdit(2).SetValue(0x20F);
+    m_padDialog.GetEdit(3).SetValue(0x20D);
+    m_padDialog.GetEdit(4).SetValue(0x300);
+    m_padDialog.GetEdit(5).SetValue(0x301);
+    m_padDialog.GetEdit(6).SetValue(0x302);
+    m_padDialog.GetEdit(7).SetValue(0x303);
+    m_padDialog.GetEdit(8).SetValue(0x304);
+}
+
+bool CConfigDialog::OnTabChange(NMHDR* /*pnm*/)
+{
+    switch (SendMessageA(m_hTab, TCM_GETCURSEL, 0, 0))
+    {
+    case 0:
+        if (IsWindow(m_keyDialog.GetHandle())) ShowWindow(m_keyDialog.GetHandle(), SW_SHOW);
+        if (IsWindow(m_padDialog.GetHandle())) ShowWindow(m_padDialog.GetHandle(), SW_HIDE);
+        break;
+    case 1:
+        if (IsWindow(m_keyDialog.GetHandle())) ShowWindow(m_keyDialog.GetHandle(), SW_HIDE);
+        if (IsWindow(m_padDialog.GetHandle())) ShowWindow(m_padDialog.GetHandle(), SW_SHOW);
+        break;
     }
     return true;
 }
 
-bool CConfigDialog::OnDestroy(WPARAM /*wParam*/, LPARAM /*lParam*/)
+void CConfigDialog::FocusNextEdit(HWND hCurrent)
 {
-    KillTimer(m_hWnd, 0);
-    ReleaseDirectInput();
-    return true;
+    HMENU curId = GetMenu(hCurrent);
+    for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
+    {
+        if (reinterpret_cast<HMENU>(g_EditCtrlIds[i]) == curId)
+        {
+            HWND hCur = GetDlgItem(GetParent(hCurrent), g_EditCtrlIds[i]);
+            HWND hNext = GetDlgItem(GetParent(hCurrent), g_EditCtrlIds[(i + 1) % CInputDialog::kTotalBindings]);
+            SetFocus(hNext);
+            InvalidateRect(hCur, NULL, FALSE);
+            InvalidateRect(hNext, NULL, FALSE);
+        }
+    }
 }
 
 bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
@@ -575,6 +571,7 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
                 pPadEdit->SetDeviceType(padSel);
                 FocusNextEdit(pPadEdit->GetHandle());
                 m_waitRelease = true;
+                return true;
             }
         }
         else
@@ -583,6 +580,7 @@ bool CConfigDialog::OnTimer(WPARAM /*wParam*/, LPARAM /*lParam*/)
             pPadEdit->SetDeviceType(1);
             FocusNextEdit(pPadEdit->GetHandle());
             m_waitRelease = true;
+            return true;
         }
     }
     return true;
@@ -673,19 +671,23 @@ bool CConfigDialog::OnCancel(WPARAM /*wParam*/, LPARAM /*lParam*/)
     return true;
 }
 
-bool CConfigDialog::OnTabChange(NMHDR* /*pnm*/)
+bool CConfigDialog::OnClose(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
-    switch (SendMessageA(m_hTab, TCM_GETCURSEL, 0, 0))
+    // Shift-JIS: "変更を保存せずに終了します。\nよろしいですか？" / "確認"
+    if (MessageBoxA(m_hWnd,
+            "\x95\xcf\x8d\x58\x82\xf0\x95\xdb\x91\xb6\x82\xb9\x82\xb8\x82\xc9\x8f\x49\x97\xb9\x82\xb5\x82\xdc\x82\xb7\x81\x42\n\x82\xe6\x82\xeb\x82\xb5\x82\xa2\x82\xc5\x82\xb7\x82\xa9\x81\x48",
+            "\x8a\x6d\x94\x46",
+            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES)
     {
-    case 0:
-        if (IsWindow(m_keyDialog.GetHandle())) ShowWindow(m_keyDialog.GetHandle(), SW_SHOW);
-        if (IsWindow(m_padDialog.GetHandle())) ShowWindow(m_padDialog.GetHandle(), SW_HIDE);
-        break;
-    case 1:
-        if (IsWindow(m_keyDialog.GetHandle())) ShowWindow(m_keyDialog.GetHandle(), SW_HIDE);
-        if (IsWindow(m_padDialog.GetHandle())) ShowWindow(m_padDialog.GetHandle(), SW_SHOW);
-        break;
+        EndDialog(m_hWnd, 1);
     }
+    return true;
+}
+
+bool CConfigDialog::OnDestroy(WPARAM /*wParam*/, LPARAM /*lParam*/)
+{
+    KillTimer(m_hWnd, 0);
+    ReleaseDirectInput();
     return true;
 }
 

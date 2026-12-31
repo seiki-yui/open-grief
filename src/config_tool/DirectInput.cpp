@@ -62,9 +62,16 @@ namespace
         }
         return DIENUM_CONTINUE;
     }
+
+    // 对应原版 0x00438284 / 0x00437850 的 atexit 自动释放守卫
+    struct CDirectInputCleanup
+    {
+        ~CDirectInputCleanup() { ReleaseDirectInput(); }
+    };
+    CDirectInputCleanup g_diCleanup;
 }
 
-bool InitDirectInput(HWND hWnd, HINSTANCE hInst)
+bool __stdcall InitDirectInput(HWND hWnd, HINSTANCE hInst)
 {
     if (g_pDI == NULL)
     {

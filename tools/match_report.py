@@ -60,7 +60,7 @@ TARGET_FUNCS = [
     (0x00403570, 22, "CConfigDialog::OnDestroy", r"OnDestroy@CConfigDialog@@"),
     (0x00403590, 128, "CConfigDialog::`scalar dtor'", r"\?\?_GCConfigDialog@@UAEPAXI@Z"),
     (0x00403610, 428, "WinMain", r"_WinMain@16"),
-    (0x00408390, 142, "InitDirectInput", r"InitDirectInput@@YA_NPAUHWND__@@PAUHINSTANCE__@@@Z"),
+    (0x00408390, 142, "InitDirectInput", r"InitDirectInput@@YG_NPAUHWND__@@PAUHINSTANCE__@@@Z|InitDirectInput@@YA_NPAUHWND__@@PAUHINSTANCE__@@@Z"),
     (0x00408420, 331, "ReleaseDirectInput", r"ReleaseDirectInput@@YAXXZ"),
     (0x00408570, 188, "InitKeyboard", r"InitKeyboard@@YA_NXZ"),
     (0x00408630, 116, "UpdateGamepads", r"UpdateGamepads@@YAXXZ"),
