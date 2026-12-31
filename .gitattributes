@@ -1,0 +1,5 @@
+# MSVC 2010 使用的 C++ 源文件另需保留 UTF-8 BOM
+src/**/*.cpp text eol=crlf
+src/**/*.h text eol=crlf
+tools/**/*.py text eol=lf
+tools/**/*.java text eol=lf

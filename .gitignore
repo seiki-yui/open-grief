@@ -8,6 +8,12 @@ orig/*
 # 下载的临时安装包与工具压缩包
 downloads/
 
+# 本地交接档案与尚未整理的对话导出
+/archive/
+/transcript_full.jsonl
+/transcript_full.txt
+/dialogue.txt
+
 # 构建输出、Ghidra 工程缓存与临时比对结果
 build/
 
