@@ -45,6 +45,7 @@ USER.PostMessageW.restype = wt.BOOL
 
 WM_COMMAND, WM_HSCROLL, WM_GETTEXT = 0x111, 0x114, 0x0D
 TBM_GETPOS, TBM_SETPOS = 0x0400, 0x0405
+TBM_GETRANGEMIN, TBM_GETRANGEMAX, TB_THUMBTRACK = 0x0401, 0x0402, 5
 BM_GETCHECK, BM_SETCHECK = 0x00F0, 0x00F1
 TCM_GETITEMCOUNT, TCM_GETCURSEL, TCM_SETCURFOCUS = 0x1304, 0x130B, 0x1330
 CB_GETCOUNT, CB_GETCURSEL = 0x0146, 0x0147
@@ -262,6 +263,35 @@ def exercise(exe, scenario, initial, final):
     return start, end, code, after
 
 
+def exercise_volume(exe, defaults):
+    """同一次打开中来回移动音量滑块，检查数字显示和保存范围。"""
+    config, keys = map(bytearray, defaults)
+    struct.pack_into("<3i", config, 4, 73, 41, 86)
+    struct.pack_into("<i", config, 28, 1)
+    struct.pack_into("<i", keys, 9 * 4, 17)
+    exe.with_name("config.dat").write_bytes(config)
+    exe.with_name("keyconfig.dat").write_bytes(keys)
+    with launch(exe) as dialog:
+        dialog.wait_for(73, 1)
+        slider = USER.GetDlgItem(dialog.hwnd, VOLUME)
+        require(slider and owner(slider) == dialog.proc.pid, "找不到本次测试的音量滑块")
+        limits = tuple(dialog.send(VOLUME, msg) for msg in (TBM_GETRANGEMIN, TBM_GETRANGEMAX))
+        require(limits == (0, 100), f"音量范围异常 {limits}")
+        # 设置滑块位置本身不会发出拖动通知。只向本次主窗口发送相应的消息。
+        for volume in (*range(101), *range(99, -1, -1)):
+            dialog.send(VOLUME, TBM_SETPOS, 1, volume)
+            dialog.send(0, WM_HSCROLL, (volume << 16) | TB_THUMBTRACK, slider)
+            dialog.wait_for(volume, 1)
+            require(read_files(exe.parent) == (config, keys), f"音量移到 {volume} 时提前保存了设置")
+        dialog.command(IDOK)
+        code = dialog.proc.wait(timeout=LIMIT)
+    require(code == 0, f"进程返回码 {code}")
+    struct.pack_into("<i", config, 4, 0)
+    after = read_files(exe.parent)
+    require(after == (config, keys), "音量往返后存盘结果与仅改变主音量的预期不符")
+    return after
+
+
 def exercise_tabs(exe, defaults, reset):
     """切换时验证真正显示的子对话框，在手柄页保存或恢复默认后保存。"""
     config, keys = map(bytearray, defaults)
@@ -429,6 +459,15 @@ def compare():
                 require(run[0][-1] == defaults, "恢复默认后的文件与首次保存不同")
             saved = initial if scenario == "cancel" else final
             print(f"{scenario:8s} 存盘音量 {saved[0]:3d}，全屏 {saved[1]}，控件及两个文件一致", flush=True)
+
+        run = []
+        for exe in programs:
+            try:
+                run.append(exercise_volume(exe, defaults))
+            except (RuntimeError, subprocess.TimeoutExpired) as error:
+                raise RuntimeError(f"音量往返 / {exe.parent.name}，{error}") from error
+        require(run[0] == run[1], "音量往返时两个版本的文件不同")
+        print("音量 0–100 往返，201 次显示正确，保存后只有主音量变化", flush=True)
 
         for reset in (False, True):
             action = "恢复默认后保存" if reset else "直接保存"
