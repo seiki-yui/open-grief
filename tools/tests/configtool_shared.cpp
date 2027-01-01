@@ -258,6 +258,95 @@ static bool TestWindow()
     return true;
 }
 
+// 仅创建测试进程自己的隐藏窗口。旧过程返回特定结果，以区分转发和默认处理。
+enum
+{
+    WM_TEST_FORWARD = WM_APP + 1,
+    WM_TEST_HANDLED,
+    WM_TEST_REMOVE
+};
+
+static int forwarded;
+static int destroyed;
+
+static LRESULT CALLBACK PreviousProc(HWND handle, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    if (msg == WM_TEST_FORWARD || msg == WM_TEST_HANDLED || msg == WM_TEST_REMOVE)
+    {
+        ++forwarded;
+        return 17;
+    }
+    if (msg == WM_DESTROY) ++destroyed;
+    return DefWindowProcA(handle, msg, wParam, lParam);
+}
+
+class TestSubclassWindow : public CNativeWindow
+{
+public:
+    virtual bool OnMessage(HWND handle, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT* result)
+    {
+        if (msg == WM_TEST_HANDLED)
+        {
+            *result = 23;
+            return true;
+        }
+        if (msg == WM_TEST_REMOVE)
+        {
+            RemoveWindow(handle);
+            return false;
+        }
+        return CNativeWindow::OnMessage(handle, msg, wParam, lParam, result);
+    }
+};
+
+static bool TestSubclass()
+{
+    WNDCLASSA wc = { 0 };
+    wc.lpfnWndProc = PreviousProc;
+    wc.hInstance = GetModuleHandleA(NULL);
+    wc.lpszClassName = "OpenGriefSubclassTest";
+    CHECK(RegisterClassA(&wc));
+    CNativeWindow::WindowMap& windows = CNativeWindow::GetWindowMap();
+    CNativeWindow other;
+    TestSubclassWindow window;
+    CHECK(!window.Unsubclass());
+    HWND handle = CreateWindowExA(0, wc.lpszClassName, "", WS_POPUP, 0, 0, 1, 1,
+                                  NULL, NULL, wc.hInstance, NULL);
+    CHECK(IsWindow(handle));
+    LONG previous = GetWindowLongA(handle, GWL_WNDPROC);
+    CHECK(previous != 0);
+
+    // 子类化覆盖旧登记。处理过的消息不应再次送给旧过程。
+    CNativeWindow::AddWindow(handle, &other);
+    CHECK(window.Subclass(handle) && window.GetHandle() == handle);
+    CHECK(windows.count(handle) == 1 && windows.find(handle)->second == &window);
+    CHECK(SendMessageA(handle, WM_GETDLGCODE, 0, 0) == 0x84);
+    CHECK(SendMessageA(handle, WM_TEST_FORWARD, 0, 0) == 17 && forwarded == 1);
+    CHECK(SendMessageA(handle, WM_TEST_HANDLED, 0, 0) == 23 && forwarded == 1);
+
+    // 原版 0x0040a200 只在副本中移除窗口，单独解除子类化后全局登记仍在。
+    CHECK(window.Unsubclass());
+    CHECK(window.GetHandle() == NULL && !window.Unsubclass());
+    CHECK(IsWindow(handle) && GetWindowLongA(handle, GWL_WNDPROC) == previous);
+    CHECK(windows.count(handle) == 1 && windows.find(handle)->second == &window);
+    CHECK(SendMessageA(handle, WM_TEST_HANDLED, 0, 0) == 17 && forwarded == 2);
+    CNativeWindow::RemoveWindow(handle);
+
+    // 回调自行移除登记后，窗口过程会再次查表，不能再向旧过程转发本条消息。
+    CHECK(window.Subclass(handle));
+    CHECK(SendMessageA(handle, WM_TEST_REMOVE, 0, 0) == 0 && forwarded == 2);
+    CHECK(windows.count(handle) == 0);
+    CHECK(window.Unsubclass() && IsWindow(handle));
+
+    // WM_DESTROY 路径还会清除全局登记，并把未处理的销毁消息转交旧过程。
+    CHECK(window.Subclass(handle));
+    CHECK(DestroyWindow(handle));
+    CHECK(destroyed == 1 && !IsWindow(handle));
+    CHECK(windows.count(handle) == 0 && window.GetHandle() == NULL);
+    CHECK(UnregisterClassA(wc.lpszClassName, wc.hInstance));
+    return true;
+}
+
 class TestDialog : public CNativeDialog
 {
 public:
@@ -333,6 +422,6 @@ static bool TestBrowse(bool save)
 
 int main()
 {
-    return TestPadState() && TestPaths() && TestWindow() && TestModeless(false) &&
-           TestModeless(true) && TestBrowse(false) && TestBrowse(true) ? 0 : 1;
+    return TestPadState() && TestPaths() && TestWindow() && TestSubclass() &&
+           TestModeless(false) && TestModeless(true) && TestBrowse(false) && TestBrowse(true) ? 0 : 1;
 }
