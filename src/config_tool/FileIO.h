@@ -30,19 +30,9 @@ public:
         return true;
     }
 
-    virtual bool Open(const std::string& path)
-    {
-        return Open(path.c_str());
-    }
+    virtual bool Open(const std::string& path);
 
-    virtual void Close()
-    {
-        if (m_hFile != NULL)
-        {
-            CloseHandle(m_hFile);
-            m_hFile = NULL;
-        }
-    }
+    virtual void Close();
 
     virtual bool Read(void* buffer, DWORD size)
     {
@@ -72,6 +62,20 @@ protected:
     DWORD m_dwReadBytes;  // +0x08
 };
 
+inline bool CFileReader::Open(const std::string& path)
+{
+    return Open(path.c_str());
+}
+
+inline void CFileReader::Close()
+{
+    if (m_hFile != NULL)
+    {
+        CloseHandle(m_hFile);
+        m_hFile = NULL;
+    }
+}
+
 // 二进制文件写入封装类（对应原版 CFileWriter，大小 0x0C 字节，7 槽虚表）
 class CFileWriter
 {
@@ -97,19 +101,9 @@ public:
         return true;
     }
 
-    virtual bool Open(const std::string& path)
-    {
-        return Open(path.c_str());
-    }
+    virtual bool Open(const std::string& path);
 
-    virtual void Close()
-    {
-        if (m_hFile != NULL)
-        {
-            CloseHandle(m_hFile);
-            m_hFile = NULL;
-        }
-    }
+    virtual void Close();
 
     virtual bool Write(const void* buffer, DWORD size)
     {
@@ -133,3 +127,17 @@ protected:
     HANDLE m_hFile;          // +0x04
     DWORD m_dwWrittenBytes;  // +0x08
 };
+
+inline bool CFileWriter::Open(const std::string& path)
+{
+    return Open(path.c_str());
+}
+
+inline void CFileWriter::Close()
+{
+    if (m_hFile != NULL)
+    {
+        CloseHandle(m_hFile);
+        m_hFile = NULL;
+    }
+}

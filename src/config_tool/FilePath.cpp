@@ -15,7 +15,7 @@ CModulePath::~CModulePath()
 {
 }
 
-CModulePath g_modulePath;
+CModulePath g_path;
 
 // 配置工具仅构造全局对象，下面的路径操作按主程序中保留的实现还原。
 void CModulePath::Initialize(HWND window, HINSTANCE instance)

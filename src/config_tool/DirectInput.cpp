@@ -172,7 +172,7 @@ void CDirectInput::UpdateMouse()
 void CDirectInput::GetMousePosition(POINT* point)
 {
     GetCursorPos(point);
-    ScreenToClient(g_modulePath.m_hWnd, point);
+    ScreenToClient(g_path.m_hWnd, point);
 }
 
 bool CDirectInput::InitMouse()

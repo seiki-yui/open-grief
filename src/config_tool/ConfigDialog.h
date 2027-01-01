@@ -57,7 +57,7 @@ protected:
 
         for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
-            m_padDialog.GetEdit(i).DeviceType() = 1;
+            m_padDialog.GetEdit(i).SetDeviceType(1);
         }
 
         SendDlgItemMessageA(GetHandle(), 1001, TBM_SETRANGEMAX, FALSE, 100);
@@ -74,7 +74,7 @@ protected:
         {
             for (unsigned int i = 0; i < CInputDialog::kTotalBindings; ++i)
             {
-                if (!reader.ReadData(&m_keyDialog.GetEdit(i).Value(), sizeof(int)))
+                if (!reader.ReadData(&m_keyDialog.GetEdit(i).GetValueRef(), sizeof(int)))
                 {
                     break;
                 }
@@ -84,7 +84,7 @@ protected:
             reader.ReadData(&padSel[2], sizeof(int));
             for (unsigned int i = 0; i < CInputDialog::kTotalBindings; ++i)
             {
-                if (!reader.ReadData(&m_padDialog.GetEdit(i).Value(), sizeof(int)))
+                if (!reader.ReadData(&m_padDialog.GetEdit(i).GetValueRef(), sizeof(int)))
                 {
                     break;
                 }
@@ -116,31 +116,31 @@ protected:
     {
         for (int i = 0; i < CInputDialog::kTotalBindings; ++i)
         {
-            m_keyDialog.GetEdit(i).DeviceType() = -1;
-            m_keyDialog.GetEdit(i).Value() = -1;
-            m_padDialog.GetEdit(i).DeviceType() = 1;
-            m_padDialog.GetEdit(i).Value() = -1;
+            m_keyDialog.GetEdit(i).SetDeviceType(-1);
+            m_keyDialog.GetEdit(i).SetValue(-1);
+            m_padDialog.GetEdit(i).SetDeviceType(1);
+            m_padDialog.GetEdit(i).SetValue(-1);
         }
         // P1 默认键盘（方向键 + Z/X/C/A/Q）
-        m_keyDialog.GetEdit(0).Value() = 200;   // DIK_UP
-        m_keyDialog.GetEdit(1).Value() = 208;   // DIK_DOWN
-        m_keyDialog.GetEdit(2).Value() = 203;   // DIK_LEFT
-        m_keyDialog.GetEdit(3).Value() = 205;   // DIK_RIGHT
-        m_keyDialog.GetEdit(4).Value() = 44;    // DIK_Z
-        m_keyDialog.GetEdit(5).Value() = 45;    // DIK_X
-        m_keyDialog.GetEdit(6).Value() = 46;    // DIK_C
-        m_keyDialog.GetEdit(7).Value() = 30;    // DIK_A
-        m_keyDialog.GetEdit(8).Value() = 16;    // DIK_Q
+        m_keyDialog.GetEdit(0).SetValue(200);   // DIK_UP
+        m_keyDialog.GetEdit(1).SetValue(208);   // DIK_DOWN
+        m_keyDialog.GetEdit(2).SetValue(203);   // DIK_LEFT
+        m_keyDialog.GetEdit(3).SetValue(205);   // DIK_RIGHT
+        m_keyDialog.GetEdit(4).SetValue(44);    // DIK_Z
+        m_keyDialog.GetEdit(5).SetValue(45);    // DIK_X
+        m_keyDialog.GetEdit(6).SetValue(46);    // DIK_C
+        m_keyDialog.GetEdit(7).SetValue(30);    // DIK_A
+        m_keyDialog.GetEdit(8).SetValue(16);    // DIK_Q
         // P1 默认手柄（POV 方向 + Button 0..4）
-        m_padDialog.GetEdit(0).Value() = 0x20C;
-        m_padDialog.GetEdit(1).Value() = 0x20E;
-        m_padDialog.GetEdit(2).Value() = 0x20F;
-        m_padDialog.GetEdit(3).Value() = 0x20D;
-        m_padDialog.GetEdit(4).Value() = 0x300;
-        m_padDialog.GetEdit(5).Value() = 0x301;
-        m_padDialog.GetEdit(6).Value() = 0x302;
-        m_padDialog.GetEdit(7).Value() = 0x303;
-        m_padDialog.GetEdit(8).Value() = 0x304;
+        m_padDialog.GetEdit(0).SetValue(0x20C);
+        m_padDialog.GetEdit(1).SetValue(0x20E);
+        m_padDialog.GetEdit(2).SetValue(0x20F);
+        m_padDialog.GetEdit(3).SetValue(0x20D);
+        m_padDialog.GetEdit(4).SetValue(0x300);
+        m_padDialog.GetEdit(5).SetValue(0x301);
+        m_padDialog.GetEdit(6).SetValue(0x302);
+        m_padDialog.GetEdit(7).SetValue(0x303);
+        m_padDialog.GetEdit(8).SetValue(0x304);
     }
 
     bool OnTabChange(NMHDR* /*pnm*/)
@@ -226,16 +226,16 @@ protected:
                 }
                 if (g_input.IsKeyPressed(DIK_ESCAPE))
                 {
-                    keyEdit->second->Value() = -1;
-                    keyEdit->second->DeviceType() = -1;
+                    keyEdit->second->SetValue(-1);
+                    keyEdit->second->SetDeviceType(-1);
                     FocusNextEdit(keyEdit->second->GetHandle());
                     m_waitRelease = true;
                     return true;
                 }
                 if (g_input.IsKeyPressed(static_cast<unsigned char>(i)))
                 {
-                    keyEdit->second->Value() = i;
-                    keyEdit->second->DeviceType() = -1;
+                    keyEdit->second->SetValue(i);
+                    keyEdit->second->SetDeviceType(-1);
                     FocusNextEdit(keyEdit->second->GetHandle());
                     m_waitRelease = true;
                     return true;
@@ -252,8 +252,8 @@ protected:
                 int btn = GetPressedPadInput(padSel);
                 if (btn >= 0)
                 {
-                    padEdit->second->Value() = btn;
-                    padEdit->second->DeviceType() = padSel;
+                    padEdit->second->SetValue(btn);
+                    padEdit->second->SetDeviceType(padSel);
                     FocusNextEdit(padEdit->second->GetHandle());
                     m_waitRelease = true;
                     return true;
@@ -261,8 +261,8 @@ protected:
             }
             else
             {
-                padEdit->second->Value() = -1;
-                padEdit->second->DeviceType() = 1;
+                padEdit->second->SetValue(-1);
+                padEdit->second->SetDeviceType(1);
                 FocusNextEdit(padEdit->second->GetHandle());
                 m_waitRelease = true;
                 return true;
@@ -306,7 +306,7 @@ protected:
         {
             for (unsigned int i = 0; i < CInputDialog::kTotalBindings; ++i)
             {
-                if (!writer.WriteData(&m_keyDialog.GetEdit(i).Value(), sizeof(int)))
+                if (!writer.WriteData(&m_keyDialog.GetEdit(i).GetValueRef(), sizeof(int)))
                 {
                     break;
                 }
@@ -319,7 +319,7 @@ protected:
             writer.WriteData(&pad2, sizeof(pad2));
             for (unsigned int i = 0; i < CInputDialog::kTotalBindings; ++i)
             {
-                if (!writer.WriteData(&m_padDialog.GetEdit(i).Value(), sizeof(int)))
+                if (!writer.WriteData(&m_padDialog.GetEdit(i).GetValueRef(), sizeof(int)))
                 {
                     break;
                 }

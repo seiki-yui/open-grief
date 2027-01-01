@@ -4,6 +4,8 @@
 #include <map>
 #include <boost/filesystem.hpp>
 #include <boost/exception_ptr.hpp>
+// 共享头文件的依赖按静态对象间距推断，窗口的成员回调仍使用 std::tr1::bind。
+#include <boost/bind.hpp>
 #include "ConfigDialog.h"
 
 #pragma comment(lib, "imm32.lib")
@@ -187,7 +189,7 @@ int g_EditCtrlIds[27] = {
     1059, 1061, 1063, 1065, 1067, 1069, 1071, 1073, 1075
 };
 
-static CConfigDialog s_dialog;
+static CConfigDialog s_ConfigDlg;
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR lpCmdLine, int /*nCmdShow*/)
 {
@@ -222,9 +224,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR lpCmd
     SetCurrentDirectoryA(exePath.c_str());
     CoInitialize(NULL);
 
-    if (s_dialog.GetHandle() == NULL)
+    if (s_ConfigDlg.GetHandle() == NULL)
     {
-        s_dialog.DoModal(hInstance, MAKEINTRESOURCEA(101), NULL);
+        s_ConfigDlg.DoModal(hInstance, MAKEINTRESOURCEA(101), NULL);
     }
     return 0;
 }

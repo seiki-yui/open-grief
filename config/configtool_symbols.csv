@@ -221,21 +221,21 @@ address,size,zone,name,mangled,status
 0x004088d0,515,app,EnumJoyCallback,?EnumJoyCallback@CDirectInput@@CGHPBUDIDEVICEINSTANCEA@@PAX@Z,track
 0x00408ae0,108,app,EnumAxesCallback,?EnumAxesCallback@CDirectInput@@CGHPBUDIDEVICEOBJECTINSTANCEA@@PAX@Z,track
 0x00408b50,43,stl,std::basic_string<...>::basic_string<...>,??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@ABV01@@Z,ltcg
-0x00408b80,36,stl,std::vector<...>::~vector<...>,??1?$vector@IV?$allocator@I@std@@@std@@QAE@XZ,ltcg
+0x00408b80,36,stl,std::vector<...>::~vector<...>,??1?$vector@HV?$allocator@H@std@@@std@@QAE@XZ,ltcg
 0x00408bb0,48,stl,std::vector<...>::~vector<...>,??1?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE@XZ,ltcg
 0x00408be0,199,stl,std::vector<...>::push_back,?push_back@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAEXABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@2@@Z,ltcg
-0x00408cb0,82,stl,std::vector<...>::push_back,?push_back@?$vector@IV?$allocator@I@std@@@std@@QAEXABI@Z,ltcg
+0x00408cb0,82,stl,std::vector<...>::push_back,?push_back@?$vector@HV?$allocator@H@std@@@std@@QAEXABH@Z,ltcg
 0x00408d10,125,stl,std::vector<...>::_Reserve,?_Reserve@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@IAEXI@Z,ltcg
-0x00408d90,90,stl,std::vector<...>::_Reserve,?_Reserve@?$vector@IV?$allocator@I@std@@@std@@IAEXI@Z,ltcg
+0x00408d90,90,stl,std::vector<...>::_Reserve,?_Reserve@?$vector@HV?$allocator@H@std@@@std@@IAEXI@Z,ltcg
 0x00408df0,260,stl,std::vector<...>::reserve,?reserve@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAEXI@Z,ltcg
 0x00408edf,21,app,Catch_All@00408edf,,fragment
 0x00408f00,50,stl,std::vector<...>::_Destroy,?_Destroy@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@IAEXPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@2@0@Z,ltcg
-0x00408f40,116,stl,std::vector<...>::reserve,?reserve@?$vector@IV?$allocator@I@std@@@std@@QAEXI@Z,ltcg
+0x00408f40,116,stl,std::vector<...>::reserve,?reserve@?$vector@HV?$allocator@H@std@@@std@@QAEXI@Z,ltcg
 0x00408fc0,90,stl,std::allocator<...>::allocate,?allocate@?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@QAEPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@2@I@Z,ltcg
 0x00409020,626,stl,std::vector<...>::_Insert_n,?_Insert_n@?$vector@UDIJOYSTATE@@V?$allocator@UDIJOYSTATE@@@std@@@std@@IAEXV?$_Vector_const_iterator@V?$_Vector_val@UDIJOYSTATE@@V?$allocator@UDIJOYSTATE@@@std@@@std@@@2@IABUDIJOYSTATE@@@Z,ltcg
 0x0040917e,12,app,Catch_All@0040917e,,fragment
 0x0040918a,9,app,Catch_All@0040918a,,fragment
-0x004092a0,84,stl,std::allocator<unsigned int>::allocate,?allocate@?$allocator@I@std@@QAEPAII@Z,ltcg
+0x004092a0,84,stl,std::allocator<int>::allocate,?allocate@?$allocator@H@std@@QAEPAHI@Z,ltcg
 0x00409300,50,stl,std::vector<...>::_Grow_to,?_Grow_to@?$vector@UDIJOYSTATE@@V?$allocator@UDIJOYSTATE@@@std@@@std@@IBEII@Z,ltcg
 0x00409340,83,stl,std::allocator<DIJOYSTATE>::allocate,?allocate@?$allocator@UDIJOYSTATE@@@std@@QAEPAUDIJOYSTATE@@I@Z,ltcg
 0x004093a0,39,stl,"std::fill<DIJOYSTATE *,DIJOYSTATE>",??$fill@PAUDIJOYSTATE@@U1@@std@@YAXPAUDIJOYSTATE@@0ABU1@@Z,ltcg
@@ -1547,7 +1547,7 @@ address,size,zone,name,mangled,status
 0x00449ca0,360,app,g_input,?g_input@@3VCDirectInput@@A,data
 0x00449e08,4,boost,FilePath errno_ecat,,local
 0x00449e0c,4,boost,FilePath native_ecat,,local
-0x00449e10,272,app,g_modulePath,?g_modulePath@@3UCModulePath@@A,data
+0x00449e10,272,app,g_path,?g_path@@3UCModulePath@@A,data
 0x00449f20,4,boost,FilePath posix_category,,local
 0x00449f24,4,stl,std::_Facetptr<numpunct<char> >::_Psave,?_Psave@?$_Facetptr@V?$numpunct@D@std@@@std@@2PBVfacet@locale@2@B,data
 0x00449f28,16,app,CNativeWindow::s_windowMap,,local

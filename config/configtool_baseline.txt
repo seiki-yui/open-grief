@@ -3,7 +3,7 @@ CFileReader::Open(const char*)	RAW
 CFileReader::Read	RAW
 CFileReader::GetReadBytes	RAW
 CFileReader::GetFileSize	RAW
-CFileReader::`scalar dtor'
+CFileReader::`scalar dtor'	RAW-ORIGINAL
 CFileWriter::~CFileWriter	RAW-ORIGINAL
 CFileWriter::Open(const char*)	RAW
 CFileReader/Writer::Open(string)	RAW
@@ -34,7 +34,7 @@ CConfigDialog::ResetKeyDefaults	RAW
 CConfigDialog::OnTabChange	RAW
 CConfigDialog::FocusNextEdit	RAW
 CConfigDialog::OnTimer
-CConfigDialog::OnHScroll
+CConfigDialog::OnHScroll	RAW
 CConfigDialog::OnDefault	RAW
 CConfigDialog::OnOK	RAW-ORIGINAL
 CConfigDialog::OnCancel	RAW
@@ -48,13 +48,13 @@ HandlerMap::operator[](const UINT&)
 RegisterMessage<CInputEdit>
 RegisterMessage<CInputDialog>
 RegisterMessage<CConfigDialog>
-RegisterNotify<CConfigDialog>
+RegisterNotify<CConfigDialog>	RAW-ORIGINAL
 RegisterCommand<CConfigDialog>
 CDirectInput::~CDirectInput
-InitDirectInput
+InitDirectInput	RAW-ORIGINAL
 ReleaseDirectInput
-InitKeyboard
-UpdateGamepads
+InitKeyboard	RAW-ORIGINAL
+UpdateGamepads	RAW
 GetGamepadName
 CheckPadInput
 EnumJoyCallback

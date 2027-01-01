@@ -107,11 +107,11 @@ static bool TestPaths()
     CHECK(!GetFileList("missing\\*.bin", files));
     CHECK(files.size() == 1);
 
-    g_modulePath.Initialize(NULL, GetModuleHandleA(NULL));
+    g_path.Initialize(NULL, GetModuleHandleA(NULL));
     std::string relative;
-    g_modulePath.GetRelativePath(path, relative);
+    g_path.GetRelativePath(path, relative);
     CHECK(relative == "probe.bin");
-    g_modulePath.GetRelativePath(".\\probe.bin", path, sizeof(path));
+    g_path.GetRelativePath(".\\probe.bin", path, sizeof(path));
     CHECK(strcmp(path, "probe.bin") == 0);
     CHECK(SetCurrentDirectoryA("folder.bin"));
     SetModuleDirectory();

@@ -41,10 +41,11 @@ public:
         if (m_hFont != NULL) DeleteObject(m_hFont);
     }
 
-    const int& Value() const { return m_value; }
-    int& Value() { return m_value; }
-    const int& DeviceType() const { return m_devType; }
-    int& DeviceType() { return m_devType; }
+    int GetValue() const { return m_value; }
+    int& GetValueRef() { return m_value; }
+    void SetValue(int value) { m_value = value; }
+    int GetDeviceType() const { return m_devType; }
+    void SetDeviceType(int devType) { m_devType = devType; }
 
 protected:
     bool OnMouseClick(WPARAM wParam, LPARAM /*lParam*/)
