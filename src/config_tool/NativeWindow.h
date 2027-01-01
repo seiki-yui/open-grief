@@ -79,7 +79,7 @@ public:
     // 新建窗口只登记一次。已有映射时保留原对象，子类化另行处理。
     static void AddWindow(HWND hWnd, CNativeWindow* window)
     {
-        GetWindowMap().insert(std::make_pair(hWnd, window));
+        GetWindowMap().insert(std::pair<HWND, CNativeWindow*>(hWnd, window));
     }
 
     static void RemoveWindow(HWND hWnd)
