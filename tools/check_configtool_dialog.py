@@ -296,6 +296,43 @@ def exercise_tabs(exe, defaults, reset):
     return observations, code, after
 
 
+def exercise_prefix(exe, defaults, payload_size, key_size):
+    """只提供整字段组成的前缀。主设置的标头与实际载荷等长。"""
+    config, keys = map(bytearray, defaults)
+    struct.pack_into("<3i", config, 4, 62, 39, 71)
+    struct.pack_into("<2i", config, 24, 45, 1)
+    # 在各玩家区域留下不同的值，区分读取已有字段与沿用默认值。
+    struct.pack_into("<2i", keys, 0, 17, 31)
+    struct.pack_into("<i", keys, 9 * 4, 31)
+    struct.pack_into("<i", keys, 26 * 4, 32)
+    struct.pack_into("<3i", keys, 108, 2, -1, 1)
+    struct.pack_into("<i", keys, 120, 0x306)
+    struct.pack_into("<i", keys, 120 + 8 * 4, 0x307)
+    payload = config[4:4 + payload_size]
+    before = (struct.pack("<i", len(payload)) + payload, keys[:key_size])
+    exe.with_name("config.dat").write_bytes(before[0])
+    exe.with_name("keyconfig.dat").write_bytes(before[1])
+
+    expected_config, expected_keys = map(bytearray, defaults)
+    expected_config[4:4 + payload_size] = payload
+    expected_keys[:key_size] = before[1]
+    # 设备选择按三个独立的 int 载入。未提供的编号沿用 0、1、2，负数选择首项。
+    choices = tuple(choice if key_size >= 112 + 4 * i else i
+                    for i, choice in enumerate((2, 0, 1)))
+    with launch(exe) as dialog:
+        state = dialog.wait_for(62, int(payload_size >= 28))
+        pages = dialog.check_pages(dialog.pages(), 0, choices)
+        require(read_files(exe.parent) == before, "只载入部分设置时提前改写了文件")
+        dialog.command(IDOK)
+        code = dialog.proc.wait(timeout=LIMIT)
+    require(code == 0, f"进程返回码 {code}")
+    struct.pack_into("<3i", expected_keys, 108, *pages[2])
+    after = read_files(exe.parent)
+    require(after[0] == expected_config, "已有主设置字段、默认值或输出长度不符")
+    require(after[1] == expected_keys, "已有键位、默认键位或设备选择不符")
+    return state, pages, code, after
+
+
 def exercise_busy(exe, defaults, busy):
     """仅占用临时副本。两个文件均预置非默认值，使单独写入任一个都可观测。"""
     config, keys = map(bytearray, defaults)
@@ -384,6 +421,10 @@ def compare():
             require(run[0] == run[1], f"{scenario} 两个版本的控件状态或文件不同")
             if scenario == "first":
                 defaults = run[0][-1]
+                expected = struct.pack("<8i32s", 60, 100, 100, 100, 0, 0, 50, 0, "梅明朝".encode("cp932"))
+                require(defaults[0] == expected, "首次保存的默认主设置不符")
+                require(defaults[1][:108] == supplied[:108] and defaults[1][120:] == supplied[120:],
+                        "默认键位与随附文件的按键映射不同")
             if scenario == "reset":
                 require(run[0][-1] == defaults, "恢复默认后的文件与首次保存不同")
             saved = initial if scenario == "cancel" else final
@@ -399,6 +440,17 @@ def compare():
                     raise RuntimeError(f"手柄页{action} / {exe.parent.name}，{error}") from error
             require(run[0] == run[1], f"手柄页{action}时两个版本的控件或文件不同")
             print(f"手柄页{action}，两个输入页、设备选择及两个文件一致", flush=True)
+
+        for payload_size, key_size in ((4, 8), (8, 36), (12, 108), (20, 112), (24, 120), (28, 156)):
+            case = f"主设置载荷 {payload_size} B，键位文件 {key_size} B"
+            run = []
+            for exe in programs:
+                try:
+                    run.append(exercise_prefix(exe, defaults, payload_size, key_size))
+                except (RuntimeError, subprocess.TimeoutExpired) as error:
+                    raise RuntimeError(f"{case} / {exe.parent.name}，{error}") from error
+            require(run[0] == run[1], f"{case} 时两个版本的控件或文件不同")
+            print(f"{case}，已有字段、补齐的默认值及两个文件一致", flush=True)
 
         messages = []
         for busy in (("keyconfig.dat",), ("config.dat",), ("keyconfig.dat", "config.dat")):
