@@ -213,6 +213,21 @@ if ($LASTEXITCODE -ne 0) { throw '实机对照失败' }
 
 两种构建、缓存资源复建、共享组件、13 组界面与文件对照、84 项单元测试均已通过。诊断前后正式 EXE、MAP、PDB、五个对象和两个归档逐文件复核未变。整文件仍有差异。
 
+### 补零区和重定位节的对照实验
+
+以 `7208fcb` 为对照，在临时目录中用原版头文件路径重新编译五个单元，均通过原生链接和 `mt.exe` 嵌入清单。两组实验均将 `s_dialog`、`g_modulePath` 暂命名为 `s_ConfigDlg`、`g_path`。临时符号表只同步改名，256 个补零区目标、1,663 个代码区间、只读节和 5,912 个重定位字段沿用正式结构检查。
+
+| 样本 | 补零区移动目标 | 重定位目录长度 / 节虚拟大小 | 文件长度 | 代码节同位相同 | 全文件同位相同 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 原版 | 0 | `0x30ac / 0x4d18` | 471,040 B | 224,256 B | 471,040 B |
+| 对照 | 52 | `0x30a8 / 0x4b06` | 470,528 B | 140,308 B | 377,706 B |
+| 窗口表类内定义 | 0 | `0x30ac / 0x4b18` | 470,528 B | 117,689 B | 355,295 B |
+| 路径重载移至头文件 | 1 | `0x30ac / 0x4caa` | 471,040 B | 103,984 B | 345,000 B |
+
+第一组在 `ConfigDialog.h` 引入 `InputDialog.h` 前包含 `boost/thread/thread.hpp`，将 `GetWindowMap` 放入类定义。第二组在 `ConfigDialog.cpp` 的 `boost/exception_ptr.hpp` 后包含 `boost/thread.hpp`，将 `GetWindowMap` 移到消息处理附近，两个 `GetFullPath` 重载移到头文件，去掉路径处理中的 `OutputDebugStringA`。第二组的重定位节虚拟大小仍短 110 B，磁盘对齐后两边文件才等长。重定位目录有效长度、节预留空间和文件长度须分别核对。
+
+两组均恢复 `InitDirectInput`、`InitKeyboard` 和 `UpdateGamepads` 的原始字节，也都失去两种 Boost 错误消息函数，第一组还失去 `CConfigDialog::OnOK`。实测 MSVC 10 的 `boost/tr1/functional.hpp` 定义了 `BOOST_HAS_TR1_BIND` 和 `BOOST_HAS_TR1_FUNCTION`，使用标准库实现，不引入 Boost.Bind 占位符。单独引入 `boost/thread/thread.hpp` 则会带入这些占位符。当前缺少配置工具需要该线程头文件的独立证据。两组均未采纳，也未更改正式验收条件。
+
 ### 仍待解决的差异
 
 - 文件读写类、消息映射、容器与 locale 模板有多处相同函数折叠。当前 `0x0041d7ee` 之后可见两段长度分别为 42 B 和 25 B 的清理函数，它们在原版归入更靠后的实例。`0x00420300–0x0042a700` 中多个大区间约偏移 29 B。`/VERBOSE`、`/VERBOSE:REF`、`/VERBOSE:ICF` 本身可能改变本机链接结果，观察库选择可用 `/VERBOSE:LIB`，正式数据以无诊断开关的构建为准。增加 ICF 迭代次数和多组预编译头均未改善当前结果。
