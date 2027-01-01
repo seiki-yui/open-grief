@@ -154,6 +154,45 @@ def main() -> int:
         return 1
 
 
+def link_command(tc, tcfg, folder, main_obj, libraries, res_path, *, fold=True):
+    """正式链接和临时折叠对照共用一套参数及依赖顺序。"""
+    return [
+        os.path.join(tc["msvc_bin"], "link.exe"),
+        "/nologo",
+        "/LTCG",
+        "/DEBUG",
+        "/INCREMENTAL:NO",
+        f"/PDB:{os.path.join(folder, 'ConfigTool.pdb')}",
+        # 仅指定原生 CodeView 记录的路径，真实调试文件保存在各自的输出目录。
+        f"/PDBALTPATH:{tcfg['pdb_path']}",
+        "/MANIFEST:NO",
+        "/SUBSYSTEM:WINDOWS",
+        "/OPT:REF",
+        "/OPT:ICF" if fold else "/OPT:NOICF",
+        "/DYNAMICBASE",
+        "/NXCOMPAT",
+        "/TSAWARE",
+        f"/MAP:{os.path.join(folder, 'ConfigTool.map')}",
+        f"/OUT:{os.path.join(folder, 'ConfigTool.exe')}",
+        main_obj,
+        *libraries,
+        # VS2010 Win32 项目的默认依赖。额外依赖由对应组件声明。
+        "kernel32.lib",
+        "user32.lib",
+        "gdi32.lib",
+        "winspool.lib",
+        "comdlg32.lib",
+        "advapi32.lib",
+        "shell32.lib",
+        "ole32.lib",
+        "oleaut32.lib",
+        "uuid.lib",
+        "odbc32.lib",
+        "odbccp32.lib",
+        res_path,
+    ]
+
+
 def build(tc, tcfg, sdk_crt=False, cached_resources=False):
     env = build_env(tc)
     if sdk_crt:
@@ -185,7 +224,6 @@ def build(tc, tcfg, sdk_crt=False, cached_resources=False):
 
     cl = os.path.join(tc["msvc_bin"], "cl.exe")
     lib = os.path.join(tc["msvc_bin"], "lib.exe")
-    link = os.path.join(tc["msvc_bin"], "link.exe")
     mt = os.path.join(tc["winsdk_bin"], "mt.exe")
 
     # 只向归档器和链接器传递本轮成功编译的对象。
@@ -233,41 +271,7 @@ def build(tc, tcfg, sdk_crt=False, cached_resources=False):
             return r.returncode
         libraries.append(shared)
 
-    cmd_link = [
-        link,
-        "/nologo",
-        "/LTCG",
-        "/DEBUG",
-        "/INCREMENTAL:NO",
-        f"/PDB:{os.path.join(ROOT, 'build', 'ConfigTool.pdb')}",
-        # 仅指定原生 CodeView 记录的路径，实际 PDB 仍保存在 build 目录。
-        f"/PDBALTPATH:{tcfg['pdb_path']}",
-        "/MANIFEST:NO",
-        "/SUBSYSTEM:WINDOWS",
-        "/OPT:REF",
-        "/OPT:ICF",
-        "/DYNAMICBASE",
-        "/NXCOMPAT",
-        "/TSAWARE",
-        f"/MAP:{os.path.join(ROOT, 'build', 'ConfigTool.map')}",
-        f"/OUT:{out_exe}",
-        objs["ConfigDialog"],
-        *libraries,
-        # VS2010 Win32 项目的默认依赖。额外依赖由对应组件声明。
-        "kernel32.lib",
-        "user32.lib",
-        "gdi32.lib",
-        "winspool.lib",
-        "comdlg32.lib",
-        "advapi32.lib",
-        "shell32.lib",
-        "ole32.lib",
-        "oleaut32.lib",
-        "uuid.lib",
-        "odbc32.lib",
-        "odbccp32.lib",
-        res_path,
-    ]
+    cmd_link = link_command(tc, tcfg, os.path.dirname(out_exe), objs["ConfigDialog"], libraries, res_path)
     print(f"链接: {os.path.relpath(out_exe, ROOT)}")
     r = subprocess.run(cmd_link, env=env, text=True)
     if r.returncode != 0:
