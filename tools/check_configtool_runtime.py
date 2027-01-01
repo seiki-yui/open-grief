@@ -299,7 +299,9 @@ def zero_fill_records(original, built, pairs, old_objects, new_objects, locals_,
     return records
 
 
-def check_runtime(original, built, old, new, mapping, symbols, anchor, rtti, detail=False):
+def check_runtime(original, built, old, new, mapping, symbols, anchor, rtti, detail=False, *, regions=None):
+    if regions is not None:
+        from check_configtool_layout import explain
     pairs = AddressPairs()
     for a, b in mapping.items():
         pairs.add(b, a)
@@ -350,6 +352,8 @@ def check_runtime(original, built, old, new, mapping, symbols, anchor, rtti, det
                 or literals(body, targets) != literals(block.body, block.targets)
                 or any(pairs.forward[dest] != targets[i] for i, dest in block.targets.items())):
             raise ValueError(f"0x{y:08x} / 0x{x:08x} 反向校验失败，{block.name}")
+        if regions is not None:
+            regions.append(explain(y, x, block.name, body, block.body, targets, block.targets, absolute))
         size += len(body)
         same_va += x == y
         same_body += block.body == body
