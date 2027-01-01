@@ -255,7 +255,7 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 | `build_boost.py` | 以 `/MT /O2 /EHs /GR /GS /Z7` 原生编译 system 和 filesystem v3，归档至 `build/boost_1_47_0_beta1/lib/`。首次构建自动执行，单独运行会强制重编。 |
 | `build_configtool.py` | 核验原件和资源，编译五个单元，原生归档、链接并用 mt.exe 嵌入清单。生成 `build/ConfigTool.exe`、MAP 和 PDB。支持 `--original-boost-path` 以及 `--cached-resources`。 |
 | `check_ltcg.py` | 检查 262 个区块。`--full-text` 追加运行库区间，`--rdata` 包含前两项并核对整个只读节及全部重定位，后者要求复现原版头文件路径。 |
-| `check_configtool_layout.py` | 用 `check_ltcg.py --layout` 在完整代码检查后按对应区间解释地址差异。加 `--detail` 列出只差一个字段的区间、引用目标和编码变化。两种路径均可用。 |
+| `check_configtool_layout.py` | 用 `check_ltcg.py --layout` 在完整代码检查后按对应区间解释地址差异。加 `--detail` 列出只差一个字段的区间、引用目标和编码变化。两种路径均可用。加 `--check-against DIR` 对照同一路径模式下保存的 EXE 与 MAP，任一原始匹配区间退化时返回 1。 |
 | `check_configtool_icf.py` | 由 `check_ltcg.py --icf` 调用，先做全代码检查，再用相同对象临时链接，对照同体函数折叠位置。两种路径均可用，`--detail` 列出例外。 |
 | `check_configtool_image.py` | 校验两版原件、PE 结构、Rich、导入槽、RTTI、资源、可写数据与重定位。与原路径构建配套时加 `--original-boost-path`。 |
 | `check_configtool_shared.py`、`check_configtool_dialog.py` | 前者独立链接共享库并验证接口，后者在临时目录分别运行原版和重建版，比较 8 组常规操作、1 组音量往返、2 组输入页切换、6 组部分设置载入和 3 组文件占用情形。 |

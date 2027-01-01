@@ -228,9 +228,31 @@ def check_references(original, built, old, new, mapping, symbols, locals_, liter
 
 
 def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False, *, full_text=False, rdata=False,
-            icf=False, layout=False):
+            icf=False, layout=False, check_against=None):
     original = Image.load(mr.ORIG_EXE)
     built = Image.load(exe)
+    regions = [] if layout or check_against is not None else None
+    if check_against is not None:
+        folder = Path(check_against)
+        previous = Image.load(folder / "ConfigTool.exe")
+        if mr.boost_header(previous.data, previous.pe) != mr.boost_header(built.data, built.pe):
+            raise ValueError("两份构建的 Boost 头文件路径不同，不能比较区间得失")
+        baseline = []
+        print("核对先前构建")
+        if not check_code(original, previous, folder / "ConfigTool.map", rdata=rdata, regions=baseline):
+            return False
+        print("核对当前构建")
+    if not check_code(original, built, map_path, detail=detail, full_text=full_text,
+                      rdata=rdata, icf=icf, regions=regions):
+        return False
+    if check_against is not None:
+        from check_configtool_layout import check_progress
+        return check_progress(baseline, regions, detail)
+    return True
+
+
+def check_code(original, built, map_path, *, detail=False, full_text=False, rdata=False,
+               icf=False, regions=None):
     functions = list(mr.load_targets("track")) + list(mr.load_targets("ltcg"))
     anchors = list(mr.load_targets("anchor"))
     if len(anchors) != 1:
@@ -281,9 +303,8 @@ def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False, *, full_text=
         print(f"数据校验失败，{error}")
     if passed != len(old) or errors:
         return False
-    if full_text or rdata or icf or layout:
+    if full_text or rdata or icf or regions is not None:
         from check_configtool_runtime import check_runtime, zero_fill_records
-        regions = [] if layout else None
         pairs, ranges = check_runtime(original, built, old, new, mapping, syms, anchor, rtti, detail,
                                       regions=regions)
         zero_records = zero_fill_records(original, built, pairs, old_objects, new_objects,
@@ -291,7 +312,7 @@ def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False, *, full_text=
         if rdata:
             from check_configtool_rdata import check_rdata
             check_rdata(original, built, pairs, ranges, mr.parse_map(map_path, ("0002",)), zero_records)
-        if layout:
+        if regions is not None:
             from check_configtool_layout import explain, report
             for va, block in old.items():
                 other = new[va]
@@ -318,10 +339,12 @@ def main():
                         help="包含 --full-text，使用现有对象在临时目录重链接，诊断同体函数折叠")
     parser.add_argument("--layout", action="store_true",
                         help="包含 --full-text，按地址字段解释区间原始字节差异，配合 --detail 列出单字段差异")
+    parser.add_argument("--check-against", type=Path, metavar="DIR",
+                        help="对照目录中的 ConfigTool.exe 和 ConfigTool.map，逐项检查已匹配的原始区间，包含 --layout")
     args = parser.parse_args()
     try:
         return 0 if compare(detail=args.detail, full_text=args.full_text, rdata=args.rdata,
-                            icf=args.icf, layout=args.layout) else 1
+                            icf=args.icf, layout=args.layout, check_against=args.check_against) else 1
     except (OSError, ValueError, RuntimeError, struct.error, subprocess.CalledProcessError) as error:
         print(f"LTCG 检查失败，{error}")
         return 1

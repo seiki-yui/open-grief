@@ -1,11 +1,12 @@
 """用合成代码核对绝对地址、相对分支和单字段统计。"""
 
 from contextlib import redirect_stdout
+from dataclasses import replace
 import io
 import struct
 import unittest
 
-from check_configtool_layout import explain, report
+from check_configtool_layout import check_progress, explain, report
 
 
 def sample(start, pointer, target):
@@ -20,6 +21,38 @@ def region(start=0x1000, moved=0, pointer=0, target=0):
 
 
 class LayoutTests(unittest.TestCase):
+    def test_progress_checks_membership_even_if_counts_match(self):
+        old = [region(), region(0x1100, pointer=4)]
+        new = [region(0x1100), region(pointer=8)]
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertFalse(check_progress(old, new, detail=True))
+        text = out.getvalue()
+        self.assertIn("原始内容相同 1 → 1 个区间，新增 1 个，失去 1 个", text)
+        self.assertIn("新增原始内容相同 00001100", text)
+        self.assertIn("失去原始内容相同 00001000", text)
+        self.assertIn("首个区间 0x00001000", text)
+
+    def test_progress_distinguishes_position_and_contents(self):
+        old = [region(), region(0x1100, pointer=4)]
+        new = [region(0x1100), region(moved=16, target=16)]
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertTrue(check_progress(old, new))
+        self.assertIn("同址 2 → 1", out.getvalue())
+        self.assertIn("原始内容相同 1 → 2", out.getvalue())
+
+    def test_progress_uses_original_address_not_alias(self):
+        row = region()
+        with redirect_stdout(io.StringIO()):
+            self.assertTrue(check_progress([row], [replace(row, label="另一名称")]))
+
+    def test_progress_rejects_different_coverage(self):
+        row = region()
+        for old, new in (([], []), ([row], []), ([row], [row, row]), ([row, row], [row]),
+                         ([row], [region(0x1100)]), ([row], [replace(row, size=11)]),
+                         ([row], [replace(row, fields=1)])):
+            with self.subTest(old=old, new=new), self.assertRaises(ValueError):
+                check_progress(old, new)
+
     def test_unchanged_encoding_after_common_shift(self):
         row = region(moved=32, target=32)
         self.assertEqual((row.fields, row.size, row.changes), (2, 10, ()))
