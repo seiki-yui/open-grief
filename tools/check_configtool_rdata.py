@@ -152,8 +152,15 @@ def check_all_relocations(original, built, pairs, ranges, readonly):
         total = moved = changed = 0
         for x, y, size in spans:
             fields = offsets(new_relocs, x, size)
-            if offsets(old_relocs, y, size) != fields:
-                raise ValueError(f"{name} 区间 0x{x:08x} 的重定位位置不同")
+            expected = offsets(old_relocs, y, size)
+            if expected != fields:
+                # 区间可以整体移动，按相对偏移找出首个仅出现于一侧的字段。
+                first = min(set(expected) ^ set(fields))
+                side = "原版" if first in expected else "重建"
+                raise ValueError(
+                    f"{name} 区间 0x{x:08x} 的重定位位置不同，首处偏移 +0x{first:x} "
+                    f"仅{side}有 HIGHLOW（原版 0x{y + first:08x}，重建 0x{x + first:08x}）"
+                )
             for i in fields:
                 if x + i in seen_new or y + i in seen_old:
                     raise ValueError(f"{name} 区间重复覆盖重定位 0x{x + i:08x}")

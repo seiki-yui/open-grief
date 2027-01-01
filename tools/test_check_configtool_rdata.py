@@ -101,6 +101,25 @@ class ReadonlyTests(unittest.TestCase):
                 self.compare()
             struct.pack_into("<H", self.new.data, offset, old)
 
+    def test_first_relocation_difference_in_moved_code(self):
+        self.add_fields()
+        for offset, side in ((1, "重建"), (3, "原版")):
+            with self.subTest(offset=offset):
+                struct.pack_into("<H", self.new.data, 0x3c8, 0x3180 + offset)
+                first = min(offset, 2)
+                with self.assertRaisesRegex(
+                    ValueError,
+                    rf"首处偏移 \+0x{first} 仅{side}有 HIGHLOW"
+                    rf"（原版 0x{0x120 + first:08x}，重建 0x{0x180 + first:08x}）",
+                ):
+                    self.compare()
+
+    def test_missing_last_relocation_after_shared_prefix(self):
+        self.add_fields()
+        struct.pack_into("<H", self.new.data, 0x3ce, 0)
+        with self.assertRaisesRegex(ValueError, r"\.data .*首处偏移 \+0x8 仅原版有 HIGHLOW"):
+            self.compare()
+
     def test_same_count_wrong_pointer(self):
         self.add_fields()
         pointer(self.new, 0x308, 0x130)
