@@ -42,8 +42,8 @@ LRESULT CALLBACK CNativeWindow::WindowProc(HWND hWnd, UINT msg, WPARAM wParam, L
         SetFocus(NULL);
     }
 
-    std::map<HWND, CNativeWindow*>& wmap = GetWindowMap();
-    std::map<HWND, CNativeWindow*>::iterator it = wmap.find(hWnd);
+    WindowMap& wmap = GetWindowMap();
+    WindowMap::iterator it = wmap.find(hWnd);
     bool handled = false;
     if (it != wmap.end())
     {
@@ -132,8 +132,8 @@ bool CNativeWindow::Unsubclass()
     {
         return false;
     }
-    std::map<HWND, CNativeWindow*> wmap = GetWindowMap();
-    std::map<HWND, CNativeWindow*>::iterator it = wmap.find(m_hWnd);
+    WindowMap wmap = GetWindowMap();
+    WindowMap::iterator it = wmap.find(m_hWnd);
     if (it != wmap.end())
     {
         wmap.erase(it);
@@ -144,10 +144,15 @@ bool CNativeWindow::Unsubclass()
     return true;
 }
 
-std::map<HWND, CNativeWindow*>& CNativeWindow::GetWindowMap()
+CNativeWindow::WindowMap& CNativeWindow::GetWindowMap()
 {
-    static std::map<HWND, CNativeWindow*> s_windowMap;
+    static WindowMap s_windowMap;
     return s_windowMap;
+}
+
+void CNativeWindow::AddWindow(HWND hWnd, CNativeWindow* window)
+{
+    GetWindowMap().insert(std::pair<HWND, CNativeWindow*>(hWnd, window));
 }
 
 void CNativeWindow::Show(int cmd)

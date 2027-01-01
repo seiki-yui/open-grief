@@ -7,6 +7,7 @@
 class CNativeWindow
 {
 public:
+    typedef std::map<HWND, CNativeWindow*> WindowMap;
     typedef std::tr1::function<bool(WPARAM, LPARAM)> MsgHandler;
     typedef std::tr1::function<bool(NMHDR*)> NotifyHandler;
 
@@ -16,7 +17,7 @@ public:
     virtual bool OnMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT* result);
 
     HWND GetHandle() const { return m_hWnd; }
-    static std::map<HWND, CNativeWindow*>& GetWindowMap();
+    static WindowMap& GetWindowMap();
 
     // 支持直接传入回调，也可由下面的模板绑定成员函数。
     void RegisterCommand(WORD id, MsgHandler fn)
@@ -77,10 +78,7 @@ public:
     SIZE GetTextSize(LPCSTR text);
 
     // 新建窗口只登记一次。已有映射时保留原对象，子类化另行处理。
-    static void AddWindow(HWND hWnd, CNativeWindow* window)
-    {
-        GetWindowMap().insert(std::pair<HWND, CNativeWindow*>(hWnd, window));
-    }
+    static void AddWindow(HWND hWnd, CNativeWindow* window);
 
     static void RemoveWindow(HWND hWnd)
     {
