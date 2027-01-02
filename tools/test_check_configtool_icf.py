@@ -1,14 +1,14 @@
 """折叠位置推断的合成对照，不读取原版或调用链接器。"""
 
-from itertools import product
+from itertools import permutations, product
 import unittest
 from unittest.mock import Mock
 
 from build_configtool import link_command
-from check_configtool_icf import candidates, check_control, classify, feasible
+from check_configtool_icf import candidates, check_control, classify, common_positions, feasible
 
 
-def enumerate_orders(choices):
+def longest_orders(choices):
     """穷举小规模输入，每组可以略去或选择一个位置。"""
     best = []
     length = -1
@@ -21,6 +21,11 @@ def enumerate_orders(choices):
             best.clear()
         if len(values) == length:
             best.append(sequence)
+    return length, best
+
+
+def enumerate_orders(choices):
+    length, best = longest_orders(choices)
     possible, required = {}, set()
     for i, key in enumerate(choices):
         positions = {row[i] for row in best}
@@ -75,6 +80,47 @@ class FoldingTest(unittest.TestCase):
         for values in product(subsets, repeat=3):
             choices = dict(zip([71, 43, 15], values))
             self.assertEqual(feasible(list(choices), choices), enumerate_orders(choices), choices)
+
+    def test_common_positions_against_all_pairs_of_longest_orders(self):
+        # 让相邻组共享部分候选，并保留至少一份完整的重建顺序。
+        options = [{j for j in range(4) if mask & (1 << j)} for mask in range(1, 16)]
+        for groups in product(*([s for s in options if i in s] for i in range(3))):
+            choices = dict(enumerate(groups))
+            _, built = longest_orders(choices)
+            for order in permutations(choices):
+                ranges = {x: i for i, x in enumerate(order)}
+                _, original = longest_orders({x: choices[x] for x in order})
+                matches = [{x: a[i] for i, x in enumerate(order) if a[i] == b[x]}
+                           for a in original for b in built]
+                *_, left, right = classify(ranges, choices)
+                result = common_positions(ranges, left, right)
+                self.assertEqual(len(result), max(map(len, matches)), (ranges, choices))
+                self.assertIn(result, matches, (ranges, choices))
+
+    def test_common_candidates_can_be_mutually_exclusive(self):
+        ranges = {1: 20, 2: 10, 3: 30}
+        choices = {1: {1, 3, 5}, 2: {2, 4, 6}, 3: {7}}
+        length, conflicts, uncertain, _, original, current = classify(ranges, choices)
+        self.assertEqual((length, conflicts, uncertain), (3, set(), set()))
+        shared = common_positions(ranges, original, current)
+        self.assertEqual(len(shared), 2)
+        self.assertEqual(shared[3], 7)
+
+    def test_common_positions_must_extend_to_longest_orders(self):
+        # 重建顺序只能取 0、2、4、6。原序可取 2、4、6 或 0、3、4。
+        # 两侧都有 0 在 6 前，但原序同时取它们就无法保留第三项。
+        ranges = {2: 0, 0: 1, 3: 2, 1: 3}
+        choices = {0: {0, 4}, 1: {2, 4}, 2: {2, 4}, 3: {3, 6}}
+        length, _, _, _, original, current = classify(ranges, choices)
+        self.assertEqual(length, 3)
+        self.assertIn(common_positions(ranges, original, current), ({0: 0}, {3: 6}))
+
+    def test_no_shared_position(self):
+        ranges = {1: 30, 2: 20, 3: 10}
+        choices = {1: {1, 2}, 2: {1, 2}, 3: {2, 3}}
+        length, _, _, _, original, current = classify(ranges, choices)
+        self.assertEqual(length, 2)
+        self.assertEqual(common_positions(ranges, original, current), {})
 
     def test_strict_order_and_competing_subsequences(self):
         choices = {1: {1, 2}, 2: {4}, 3: {3}, 4: {5, 6}}

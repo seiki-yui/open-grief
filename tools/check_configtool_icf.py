@@ -83,6 +83,66 @@ def classify(ranges, choices):
     return longest, conflicts, uncertain, multiple, original, current
 
 
+def predecessor_masks(order, possible, bits):
+    """从 feasible 的可行位置中，找出能在同一条最长序列中先于各项出现的共同候选。"""
+    order = list(order)
+    length, ranks_by_item = ranks(order, possible, 1)
+    layers = [[] for _ in range(length)]
+    for i, x in enumerate(order):
+        for address, level in ranks_by_item[x].items():
+            layers[level - 1].append((i, x, address))
+
+    # 每条最长序列在每层恰取一项。相邻层间必须同时满足区间和未折叠位置严格递增。
+    # 非共同候选也能连接前后两层，仍须传递此前所有可达候选。
+    masks = {}
+    previous = []
+    for layer in layers:
+        following = []
+        for i, x, address in layer:
+            mask = 0
+            for j, last, prefix in previous:
+                if j < i and last < address:
+                    mask |= prefix
+            key = x, address
+            if key in bits:
+                masks[key] = mask
+                mask |= bits[key]
+            following.append((i, address, mask))
+        previous = following
+    return masks
+
+
+def common_positions(ranges, original, current):
+    """返回两侧各自保持最长顺序时，能同时选用相同未折叠位置的最大集合之一。"""
+    order = sorted(ranges, key=ranges.get)
+    pairs = [(x, v) for x in order for v in sorted(original[x] & current[x])]
+    bits = {p: 1 << i for i, p in enumerate(pairs)}
+    left = predecessor_masks(order, original, bits)
+    right = predecessor_masks(sorted(ranges), current, bits)
+
+    # 两侧都能从同一前项到达本项，才能把它们接在同一条共同序列中。
+    # 按长度记录可作为末项的候选位集。前驱只取其中一个，供详细报告举例。
+    ends = [0]
+    parent = []
+    for p in pairs:
+        before = left[p] & right[p]
+        n = len(ends) - 1
+        while n and not before & ends[n]:
+            n -= 1
+        parent.append((before & ends[n]).bit_length() - 1)
+        if n + 1 == len(ends):
+            ends.append(0)
+        ends[n + 1] |= bits[p]
+
+    answer = {}
+    i = ends[-1].bit_length() - 1
+    while i >= 0:
+        x, address = pairs[i]
+        answer[x] = address
+        i = parent[i]
+    return answer
+
+
 def code(image):
     start, end = image.bounds(".text")
     return image.read(start, end - start)
@@ -123,10 +183,13 @@ def diagnose(built, symbols, ranges, detail=False):
     image, table = relink(built, symbols)
     choices = candidates(symbols, table, ranges)
     longest, conflicts, uncertain, multiple, original, current = classify(ranges, choices)
+    shared = common_positions(ranges, original, current)
     print(f"NOICF 代码 {len(code(image)):,} B，SHA-256 {hashlib.sha256(code(image)).hexdigest()}")
     print(f"重建顺序可解释全部 {len(ranges):,} 个区间，按原版顺序最多容纳 {longest:,} 个。")
     print(f"在所有最长序列都包含的区间中，{len(conflicts)} 个的候选位置互斥，"
           f"{len(multiple)} 个有多个共同位置。另有 {len(uncertain)} 个区间需单独检查顺序。")
+    print(f"两侧同时保持上述长度时，最多 {len(shared):,} 个区间可共用相同位置，"
+          f"原版最长序列中至少 {longest - len(shared):,} 个区间的位置不同。")
     if detail:
         names = {}
         for address, name in table:
@@ -135,4 +198,7 @@ def diagnose(built, symbols, ranges, detail=False):
             reason = "顺序待查" if x in uncertain else "候选互斥"
             print(f"{reason} {ranges[x]:08x} → {x:08x}  原序候选 {describe(original[x], names)}，"
                   f"现序候选 {describe(current[x], names)}")
+        for x in sorted(ranges.keys() - conflicts - uncertain - shared.keys(), key=ranges.get):
+            print(f"一组最优解中未共用 {ranges[x]:08x} → {x:08x}  "
+                  f"逐项可选 {describe(original[x] & current[x], names)}")
     print("此推断假设未折叠时的顺序可比。候选位置来自本机对照，不能证明原版采用了哪个符号。")
