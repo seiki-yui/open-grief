@@ -17,6 +17,27 @@ def sample_pe(size):
 
 
 class ImageTablesTest(unittest.TestCase):
+    def test_relocation_estimate(self):
+        def sample(start, size, **options):
+            pe = dict(machine=0x14c, linker="10.0", sec_align=4096,
+                      sections=[dict(va=0x1000), dict(name=".reloc", va=start, vsz=size)])
+            pe.update(options)
+            return image.relocation_estimate(pe)
+
+        # 配置工具的正常链接、关闭折叠、去掉资源。有效目录条数可以不同。
+        self.assertEqual(sample(0x74000, 0x4b18), (115, 9037))
+        self.assertEqual(sample(0x7c000, 0x4b68), (123, 9037))
+        self.assertEqual(sample(0x4c000, 0x4988), (75, 9037))
+        # 独立数据 DLL 的一、二、三个指针，覆盖预留项少于、等于或多于页数。
+        for size, n in [(12, 1), (24, 2), (26, 3)]:
+            self.assertEqual(sample(0x3000, size), (2, n))
+        for size in (0, 14, 25):
+            self.assertIsNone(sample(0x3000, size))
+        for options in (dict(linker="14.0"), dict(machine=0x8664), dict(sec_align=512)):
+            self.assertIsNone(sample(0x3000, 24, **options))
+        self.assertIsNone(sample(0x1000, 24))
+        self.assertIsNone(sample(0x3100, 24))
+
     def test_uninitialized_tail_and_truncated_file(self):
         pe = sample_pe(4)
         self.assertEqual(rva_bytes(b"abcd", pe, 0x2001, 3), b"bcd")
@@ -86,9 +107,11 @@ class OriginalImageTest(unittest.TestCase):
         cls.pe = parse_pe(cls.original)
 
     def test_identical_image(self):
+        self.assertEqual(image.relocation_estimate(self.pe), (115, 9293))
         with redirect_stdout(io.StringIO()) as output:
             image.compare(self.original, self.original, original_boost=True)
         self.assertIn("全文件一致", output.getvalue())
+        self.assertIn("原版 9,293 项，重建 9,293 项", output.getvalue())
 
     def test_reject_independent_changes(self):
         sections = {s["name"]: s for s in self.pe["sections"]}

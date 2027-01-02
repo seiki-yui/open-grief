@@ -84,6 +84,25 @@ def check_relocations(data, pe):
     return pages
 
 
+def relocation_estimate(pe):
+    """按 VC10 x86 非增量链接的 .reloc 虚拟大小反推预留计数，仅供诊断。"""
+    first, reloc = pe["sections"][0], pe["sections"][-1]
+    if (pe["machine"] != 0x14c or pe["linker"] != "10.0" or pe["sec_align"] != 4096
+            or reloc["name"] != ".reloc" or first["va"] % 4096 or reloc["va"] % 4096):
+        return None
+    pages = (reloc["va"] - first["va"]) // 4096
+    size = reloc["vsz"]
+    if pages <= 0 or size <= 0:
+        return None
+    # 每项 2 B，可能用到的每页另留 8 B 块头和至多一个 2 B 零字。
+    # 预留计数比页数还小时，最多每项占一页。实际 HIGHLOW 独立解析。
+    if size < 12 * pages:
+        count, remainder = divmod(size, 12)
+    else:
+        count, remainder = divmod(size - 10 * pages, 2)
+    return None if remainder else (pages, count)
+
+
 def compare(original, built, original_boost=False):
     """只检查已经实证的约束，同时输出原始差异，绝不修改待测文件。"""
     ref, cur = parse_pe(original), parse_pe(built)
@@ -156,6 +175,11 @@ def compare(original, built, original_boost=False):
     padding = [sum(n % 2 for n in pages.values()) for pages in (old_pages, new_pages)]
     print(f"  页数 {len(old_pages)} / {len(new_pages)}，其中 {changed} 页条数不同，"
           f"页尾填充 {padding[0]} / {padding[1]} 个 2 B 零字")
+    old_estimate, new_estimate = relocation_estimate(ref), relocation_estimate(cur)
+    if old_estimate and new_estimate:
+        print(f"  VC10 预留估算（首节至 .reloc 前共 {old_estimate[0]} / {new_estimate[0]} 页）"
+              f"原版 {old_estimate[1]:,} 项，重建 {new_estimate[1]:,} 项，"
+              f"重建减原版 {new_estimate[1] - old_estimate[1]:+,} 项")
     for pe in (ref, cur):
         reloc = pe["sections"][-1]
         print(f"  .reloc 目录 {pe['dds']['BaseReloc'][1]:,} B"
