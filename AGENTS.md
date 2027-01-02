@@ -1,6 +1,6 @@
 # OpenGrief 项目知识总纲与跨 Agent 交接手册（AGENTS.md）
 
-> 本文档汇总截至 `2027-01-01` 的二进制检查结果、本机工具链路径、工程约定、目录与 Git 规范以及 Milestone 1 后续工作。最新复现步骤和已知差异见第八章及研究记录。
+> 本文档汇总截至 `2027-01-02` 的二进制检查结果、本机工具链路径、工程约定、目录与 Git 规范以及 Milestone 1 后续工作。最新复现步骤和已知差异见第八章及研究记录。
 
 ---
 
@@ -243,7 +243,7 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 
 ### 8.1 接手与 Git
 
-- 当前开发分支 `m1/configtool`。先运行 `git status --short --branch` 和 `git log -5 --oneline`，保留本地未提交修改。2026-12-31 已将交接点 `f9a2c56` 推送至 GitHub 并核实。后续本地提交和远端差距以 Git 实际输出为准。
+- 当前开发分支 `m1/configtool`。先运行 `git status --short --branch` 和 `git log -5 --oneline`，保留本地未提交修改。断电前的 GitHub 交接点为 `af3f39b`。后续本地提交和远端差距以 Git 实际输出为准。
 - 源码复核点为 `e914938`。窗口登记实现在 NativeWindow.cpp，对话框按 WindowMap::value_type 插入。相比 `1242bb7` 新增九个原始内容相同的运行库区间。文件类的字符串 Open 与 Close 在各自类后定义，配置长度使用 DWORD，手柄按钮计数保存在 int 向量中。主对话框编译单元引入 Boost.Bind，依据是共享头文件静态对象间距和实际构建结果，成员回调仍采用 std::tr1::bind。相比 `7208fcb`，原路径新增六个原始函数体匹配，其中两个在本机路径下也匹配。`347a42a` 起按实际头文件路径逐名锁定原始函数体。按研究记录执行完整流程。跟踪函数 78/78，LTCG 区块 262/262，其余 MAP 区间 1,401/1,401。原始文件仍有差异。
 - 只提交明确列出的工程文件，提交说明使用中文。不要提交本地归档、原版文件、构建产物、下载包或参考工程。远端推送和主干合并按用户授权执行。
 - 重要历史节点包括 `79f96aa` 的 TU2 合并、`2552842` 的 Boost beta 1 和五编译单元、`73e8c7f` 的有符号映射键、`70b57e4` 的指令级掩码、`e41e330` 的调试目录及 `44a5fc6` 的窗口和输入逻辑。
@@ -254,7 +254,7 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 | `prepare_vc10_crt.py` | 离线核对 KB2542054 更新包，提取并逐项校验 x86 静态库和调试符号。构建时优先使用这组运行库，编译器与链接器沿用 RTM。 |
 | `build_boost.py` | 以 `/MT /O2 /EHs /GR /GS /Z7` 原生编译 system 和 filesystem v3，归档至 `build/boost_1_47_0_beta1/lib/`。首次构建自动执行，单独运行会强制重编。 |
 | `build_configtool.py` | 核验原件和资源，编译五个单元，原生归档、链接并用 mt.exe 嵌入清单。生成 `build/ConfigTool.exe`、MAP 和 PDB。支持 `--original-boost-path` 以及 `--cached-resources`。 |
-| `check_ltcg.py` | 检查 262 个区块。`--full-text` 追加运行库区间，`--rdata` 包含前两项并核对整个只读节及全部重定位，后者要求复现原版头文件路径。 |
+| `check_ltcg.py` | 检查 262 个区块。`--full-text` 追加运行库区间，`--rdata` 包含前两项并核对整个只读节及全部重定位，后者要求复现原版头文件路径。用 `--check-raw` 逐项检查 `config/configtool_regions.csv`。本机路径锁定 867 段，原版路径锁定 1,034 段。 |
 | `check_configtool_layout.py` | 用 `check_ltcg.py --layout` 在完整代码检查后按对应区间解释地址差异。加 `--detail` 列出只差一个字段的区间、引用目标和编码变化。两种路径均可用。加 `--check-against DIR` 对照同一路径模式下保存的 EXE 与 MAP，任一原始匹配区间退化时返回 1。 |
 | `check_configtool_icf.py` | 由 `check_ltcg.py --icf` 调用，先做全代码检查，再用相同对象临时链接，对照同体函数折叠位置。两种路径均可用，`--detail` 列出例外。 |
 | `check_configtool_image.py` | 校验两版原件、PE 结构、Rich、导入槽、RTTI、资源、可写数据与重定位。与原路径构建配套时加 `--original-boost-path`。 |
@@ -313,7 +313,7 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 
 临时对照已由原生链接复现文件长度、五个节和全部数据目录，前 1,024 B 仅余时间戳与校验值差异。后续五份样本还通过全部代码、只读节和重定位的结构检查，但均丢失九个已验收原始函数体，仍以 8.5 节为准。详见[文件类定义位置与原版文件头](docs/research/configtool.md#文件类定义位置与原版文件头)。
 
-1. 继续研究原生链接对同体函数的折叠选择，尤其是文件读写类、消息映射模板和 `0x0041d7ee–0x0042b2ef` 内的 locale 实例。区分同址、函数体一致与引用一致。用 `--rdata` 和 PE 检查防止局部改进掩盖其他退化。
+1. 继续研究原生链接对同体函数的折叠选择，尤其是文件读写类、消息映射模板和 `0x0041d7ee–0x0042b2ef` 内的 locale 实例。区分同址、函数体一致与引用一致。用 `--rdata --check-raw` 和 PE 检查防止局部改进掩盖其他退化。
 2. 查清窗口登记表初始化标志与 Boost 异常对象的位置、静态 Boost 库编译目录、重定位目录与节尾零值空间差异。保留原生构建产物。仅时间戳、PDB 标识等非确定性元数据及相关校验可在副本中处理，匿名编号和节大小不得修补。
 3. 完成全文件逐字节验证后，再按项目工作流合入 master、打标签 `v0.1-configtool` 并进入 Milestone 2。
 

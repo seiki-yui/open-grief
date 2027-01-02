@@ -29,7 +29,7 @@ if ($LASTEXITCODE -ne 0) { throw '单元测试失败' }
 if ($LASTEXITCODE -ne 0) { throw '原生构建失败' }
 & $python tools\match_report.py --check --original-boost-path
 if ($LASTEXITCODE -ne 0) { throw '函数或数据检查不通过' }
-& $python tools\check_ltcg.py --rdata
+& $python tools\check_ltcg.py --rdata --check-raw
 if ($LASTEXITCODE -ne 0) { throw '代码段或只读节检查不通过' }
 & $python tools\check_configtool_image.py --original-boost-path
 if ($LASTEXITCODE -ne 0) { throw 'PE 特征检查不通过' }
@@ -44,7 +44,7 @@ if ($LASTEXITCODE -ne 0) { throw '实机对照失败' }
 
 ### 其他构建模式
 
-- 默认直接运行 `tools/build_configtool.py`，使用本机 Boost 头文件路径，无需创建联接。路径长度改变只读节中的字符串和后续地址。配套执行 `tools/match_report.py --check`、`tools/check_ltcg.py --full-text` 和不带路径选项的 `tools/check_configtool_image.py`。
+- 默认直接运行 `tools/build_configtool.py`，使用本机 Boost 头文件路径，无需创建联接。路径长度改变只读节中的字符串和后续地址。配套执行 `tools/match_report.py --check`、`tools/check_ltcg.py --check-raw` 和不带路径选项的 `tools/check_configtool_image.py`。
 - 首次构建从校验过的原件生成 `build/ConfigTool.res` 和 `build/ConfigTool.manifest`。以后可以执行 `tools/build_configtool.py --cached-resources --original-boost-path`，构建过程只使用已校验的本机资源缓存，不读原版 EXE，也不自动执行比对。该模式同样可以去掉路径选项。缓存缺失或摘要不符会报错。可在原件仍可用时去掉 `--cached-resources` 重新提取。
 - 资源和微软运行库缓存经内容验证后，以继承目标目录权限的文件发布。直接从 Windows 私有临时目录移动文件会保留访问限制，可能导致其他构建账户无法复用。
 
@@ -258,6 +258,14 @@ if ($LASTEXITCODE -ne 0) { throw '实机对照失败' }
 以 `16182c5` 的原版路径构建交叉核验，变化字段从 3,259 个减至 3,176 个，实际不同的字节从 4,221 B 变为 4,222 B。其中 LTCG 增加 44 B，余下区间减少 43 B。同一个字段可有多个字节不同。例如 `7208fcb` 中的 `CConfigDialog::OnHScroll` 仅偏移 `+0x59` 的调用距离变化了 −16，编码差 1 B。四个对话框与输入框析构入口则分别只差一次对 `CNativeWindow` 析构的调用，目标提前 416 B，编码各差 2 B。
 
 两种路径和 93 项单元测试通过。组合诊断前后的正式 EXE、MAP、PDB、五个对象和两个归档摘要未变。单独运行 `--rdata` 的输出与加入布局诊断前逐行相同。
+
+### 逐项核对仓库中的原始区间基线
+
+原版 Boost 头文件路径使用 `tools/check_ltcg.py --rdata --check-raw`，本机路径使用 `tools/check_ltcg.py --check-raw`。只需当前构建的 EXE、MAP 和原件。选项包含 `--layout`，会先验证完整代码和引用。与 `--check-against DIR` 同用时，仓库清单与指定的上次构建分别检查，任一退化都返回 1。
+
+[区间清单](../../config/configtool_regions.csv) 以原版起点升序列出 1,663 个区间及长度，合计 220,178 B。后两列 `local`、`original` 分别记录本机和原版头文件路径下的验收结果，1 表示该区间原始字节须完全相同，0 仍须通过结构检查。工具从 EXE 中的实际头文件路径选择列。起点或长度错位、缺行、多行及无效标记均报错。加 `--detail` 可列出所有新增和退化的区间。通过完整核验后再按起点更新相应列。
+
+2027-01-02 从 `e914938` 的两种正式构建逐段读取原版与重建文件，分别与布局检查所得结果交叉核对。本机路径锁定 867 段，原版路径锁定 1,034 段，后者包含前者。原版路径的资源缓存重建也保留全部 1,034 段。详细折叠日志样本失去 259 段，与两份 EXE 直接对照的结果相同。临时源码目录可能影响个别内部指针，在同一临时目录比较两份样本时，应另看 `--check-against` 给出的相对变化。
 
 ### 检查两份构建之间的区间得失
 

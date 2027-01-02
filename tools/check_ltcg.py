@@ -228,10 +228,10 @@ def check_references(original, built, old, new, mapping, symbols, locals_, liter
 
 
 def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False, *, full_text=False, rdata=False,
-            icf=False, layout=False, check_against=None):
+            icf=False, layout=False, check_against=None, check_raw=False):
     original = Image.load(mr.ORIG_EXE)
     built = Image.load(exe)
-    regions = [] if layout or check_against is not None else None
+    regions = [] if layout or check_raw or check_against is not None else None
     if check_against is not None:
         folder = Path(check_against)
         previous = Image.load(folder / "ConfigTool.exe")
@@ -245,10 +245,16 @@ def compare(exe=mr.BUILT_EXE, map_path=mr.BUILT_MAP, detail=False, *, full_text=
     if not check_code(original, built, map_path, detail=detail, full_text=full_text,
                       rdata=rdata, icf=icf, regions=regions):
         return False
+    passed = True
+    if check_raw:
+        from check_configtool_layout import check_raw_regions
+        original_path = mr.boost_header(original.data, original.pe) == mr.boost_header(built.data, built.pe)
+        with (Path(mr.ROOT) / "config" / "configtool_regions.csv").open(encoding="ascii") as lines:
+            passed = check_raw_regions(lines, regions, original_path, detail)
     if check_against is not None:
         from check_configtool_layout import check_progress
-        return check_progress(baseline, regions, detail)
-    return True
+        passed = check_progress(baseline, regions, detail) and passed
+    return passed
 
 
 def check_code(original, built, map_path, *, detail=False, full_text=False, rdata=False,
@@ -339,12 +345,15 @@ def main():
                         help="包含 --full-text，使用现有对象在临时目录重链接，诊断同体函数折叠")
     parser.add_argument("--layout", action="store_true",
                         help="包含 --full-text，按地址字段解释区间原始字节差异，配合 --detail 列出单字段差异")
+    parser.add_argument("--check-raw", action="store_true",
+                        help="按实际 Boost 头文件路径逐项核对仓库中的原始区间基线，包含 --layout")
     parser.add_argument("--check-against", type=Path, metavar="DIR",
                         help="对照目录中的 ConfigTool.exe 和 ConfigTool.map，逐项检查已匹配的原始区间，包含 --layout")
     args = parser.parse_args()
     try:
         return 0 if compare(detail=args.detail, full_text=args.full_text, rdata=args.rdata,
-                            icf=args.icf, layout=args.layout, check_against=args.check_against) else 1
+                            icf=args.icf, layout=args.layout, check_against=args.check_against,
+                            check_raw=args.check_raw) else 1
     except (OSError, ValueError, RuntimeError, struct.error, subprocess.CalledProcessError) as error:
         print(f"LTCG 检查失败，{error}")
         return 1

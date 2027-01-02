@@ -68,6 +68,43 @@ def summarize(regions):
           f"不同 {sum(c.different for c in changes):,} B，均已由上述字段解释")
 
 
+def check_raw_regions(lines, regions, original_path, detail=False):
+    """按原版起点与长度逐行核对仓库清单。两种头文件路径分别验收。"""
+    rows = sorted(regions, key=lambda row: row.original)
+    lines = iter(lines)
+    if next(lines, "").rstrip("\r\n") != "address,size,local,original":
+        raise ValueError("原始区间清单表头错误")
+    if not rows or len({row.original for row in rows}) != len(rows):
+        raise ValueError("区间清单为空或原版起点重复")
+    required = set()
+    for i, row in enumerate(rows, 2):
+        fields = next(lines, "").rstrip("\r\n").split(",")
+        if len(fields) != 4 or fields[:2] != [f"0x{row.original:08x}", str(row.size)]:
+            raise ValueError(f"原始区间清单第 {i} 行应为 0x{row.original:08x}，长度 {row.size} B")
+        if any(flag not in ("0", "1") for flag in fields[2:]):
+            raise ValueError(f"原始区间清单第 {i} 行的验收标记无效")
+        if fields[3 if original_path else 2] == "1":
+            required.add(row.original)
+    if next(lines, None) is not None:
+        raise ValueError("原始区间清单中还有未核对的行")
+    if not required:
+        raise ValueError("当前路径没有已验收的原始区间")
+
+    actual = {row.original for row in rows if not row.changes}
+    gains, losses = actual - required, required - actual
+    mode = "原版" if original_path else "本机"
+    print(f"{mode} Boost 头文件路径，原始区间基线 {len(required):,} 个，"
+          f"保留 {len(required) - len(losses):,} 个，新增 {len(gains):,} 个，失去 {len(losses):,} 个")
+    for row in rows:
+        if row.original in losses:
+            print(f"原始内容退化 0x{row.original:08x}，{row.size} B，{row.label}")
+            if not detail:
+                break
+        elif detail and row.original in gains:
+            print(f"新增原始匹配 0x{row.original:08x}，{row.size} B，{row.label}")
+    return not losses
+
+
 def check_progress(previous, current, detail=False):
     """比较两次完整验证的区间。以原版起点配对，同址变化单独报告。"""
     old = {r.original: r for r in previous}

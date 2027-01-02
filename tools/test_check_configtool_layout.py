@@ -6,7 +6,7 @@ import io
 import struct
 import unittest
 
-from check_configtool_layout import check_progress, explain, report
+from check_configtool_layout import check_progress, check_raw_regions, explain, report
 
 
 def sample(start, pointer, target):
@@ -18,6 +18,50 @@ def region(start=0x1000, moved=0, pointer=0, target=0):
     old, a = sample(start, 0x403000, 0x0800)
     new, b = sample(start + moved, 0x403000 + pointer, 0x0800 + target)
     return explain(start, start + moved, "示例", old, new, a, b, (1,))
+
+
+class RawRegionTests(unittest.TestCase):
+    header = "address,size,local,original"
+    base = [header, "0x00001000,10,1,1", "0x00001100,10,0,1", "0x00001200,10,0,0"]
+
+    def test_path_and_identity_even_if_total_increases(self):
+        rows = [region(0x1200), region(0x1100), region(pointer=4)]
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertFalse(check_raw_regions(self.base, rows, False, detail=True))
+        self.assertIn("保留 0 个，新增 2 个，失去 1 个", out.getvalue())
+        self.assertIn("原始内容退化 0x00001000", out.getvalue())
+        self.assertIn("新增原始匹配 0x00001200", out.getvalue())
+
+    def test_original_path_requires_extra_interval(self):
+        rows = [region(0x1200, pointer=4), region(0x1100, pointer=4), region(moved=8, target=8)]
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertTrue(check_raw_regions(self.base, rows, False))
+            self.assertFalse(check_raw_regions(self.base, rows, True))
+        self.assertIn("原始内容退化 0x00001100", out.getvalue())
+
+    def test_local_path_can_have_its_own_match(self):
+        lines = self.base.copy()
+        lines[3] = "0x00001200,10,1,0"
+        rows = [region(), region(0x1100), region(0x1200, pointer=4)]
+        with redirect_stdout(io.StringIO()):
+            self.assertTrue(check_raw_regions(lines, rows, True))
+            self.assertFalse(check_raw_regions(lines, rows, False))
+
+    def test_refuse_partial_or_ambiguous_coverage(self):
+        head, a, b, c = self.base
+        rows = [region(), region(0x1100), region(0x1200)]
+        for lines in ([], [a, b, c], [head, a, b], [head, a, b, c, c],
+                      [head, a, a, c], [head, b, a, c], [head, a, b, "0x00001200,11,0,0"],
+                      [head, a, b, "0x00001200,10,0,2"], [head, a, b, "0x00001200,10,0"]):
+            with self.subTest(lines=lines), self.assertRaises(ValueError):
+                check_raw_regions(lines, rows, False)
+        for invalid in ([], rows[:2] + [rows[0]]):
+            with self.subTest(rows=invalid), self.assertRaises(ValueError):
+                check_raw_regions(self.base, invalid, True)
+
+    def test_empty_requirement_is_not_a_pass(self):
+        with self.assertRaisesRegex(ValueError, "没有已验收"):
+            check_raw_regions([self.header, "0x00001000,10,0,1"], [region()], False)
 
 
 class LayoutTests(unittest.TestCase):
