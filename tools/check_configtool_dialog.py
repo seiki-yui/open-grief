@@ -340,6 +340,31 @@ def exercise_single_instance(exe):
     return results
 
 
+def exercise_limits(exe, defaults, volume, full, discard):
+    """只改完整的整数，不改载荷长度。直接确认或取消，不手动调整控件。"""
+    config, keys = map(bytearray, defaults)
+    struct.pack_into("<3i", config, 4, volume, 57, 29)
+    struct.pack_into("<i", config, 28, full)
+    struct.pack_into("<i", keys, 9 * 4, 17)
+    exe.with_name("config.dat").write_bytes(config)
+    exe.with_name("keyconfig.dat").write_bytes(keys)
+    with launch(exe) as dialog:
+        state = dialog.wait_for(max(0, min(100, volume)), int(full != 0))
+        require(read_files(exe.parent) == (config, keys), "载入设置时提前改写了文件")
+        if discard:
+            dialog.cancel(True)
+        else:
+            dialog.command(IDOK)
+        code = dialog.proc.wait(timeout=LIMIT)
+    require(code == 0, f"进程返回码 {code}")
+    if not discard:
+        struct.pack_into("<i", config, 4, state[0])
+        struct.pack_into("<i", config, 28, state[1])
+    after = read_files(exe.parent)
+    require(after == (config, keys), "关闭后主音量、全屏标志或其他设置与预期不符")
+    return state, after
+
+
 def exercise_volume(exe, defaults):
     """同一次打开中来回移动音量滑块，检查数字显示和保存范围。"""
     config, keys = map(bytearray, defaults)
@@ -546,6 +571,20 @@ def compare(*, single_instance=False):
                 require(run[0][-1] == defaults, "恢复默认后的文件与首次保存不同")
             saved = initial if scenario == "cancel" else final
             print(f"{scenario:8s} 存盘音量 {saved[0]:3d}，全屏 {saved[1]}，控件及两个文件一致", flush=True)
+
+        # 256 的低字节为零，-2 的最低位为零，两者都应勾选全屏。
+        for volume, full, discard in ((-1, 256, True), (-1, 256, False), (101, -2, False)):
+            action = "取消" if discard else "保存"
+            case = f"载入音量 {volume}、全屏 {full} 后直接{action}"
+            run = []
+            for exe in programs:
+                try:
+                    run.append(exercise_limits(exe, defaults, volume, full, discard))
+                except (RuntimeError, subprocess.TimeoutExpired) as error:
+                    raise RuntimeError(f"{case} / {exe.parent.name}，{error}") from error
+            require(run[0] == run[1], f"{case} 时两个版本的控件或文件不同")
+            state = run[0][0]
+            print(f"{case}，控件显示 {state[0]} 和 {state[1]}，两个文件一致", flush=True)
 
         run = []
         for exe in programs:

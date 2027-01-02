@@ -83,7 +83,7 @@ d:\Administrator\Desktop\26-12-28 OpenGrief\
 - **`reference/th06/`**：`cirno-labs/th06` 完整参考仓库（含 `docs/exe-parity.md`、`project.toml`、`tools/` 下 `build.py` / `compare.py` / `compare_exe.py` / `peinfo.py` / `order.py` / `reorder.py` / `rsrc.py` / `render_progress.py` / `ghidra/*.java` 等）。
 - **`D:\Programs\Games\Madoka\Grief Syndrome`**：真实游玩目录，含大量 mod、`replay/`、`gso.dll` 联机配置等，可自由用于实机测试与未来的自动化回放一致性回归测试（Replay Parity）。
 - **`E:\Works\Code\23-07-06 SeikiGSTool.aardio`**：用户此前制作的 GS 启动器半成品。其中 **`lib\seiki\mgsc.aardio`** 已明确记录：
-  - `config.dat`：第 5 字节（1-indexed）为音量，第 29 字节为全屏标志（`0x01`/`0x00`）；
+  - `config.dat`：从第 5、29 字节开始分别存放主音量和全屏标志（从 1 计数）。实机已核对两者均为 4 字节小端整数。全屏读取时非零为真，写回 0 或 1；
   - `keyconfig.dat`（228 字节）：P1–P3 各 9 键（UP, DOWN, LEFT, RIGHT, OK, CANCEL, JUMP, MAGIC, PAUSE），每键 4 字节小端 DIK 键码（无效为 `0xFFFFFFFF`）。可直接加速 `ConfigTool.exe` 语义还原。
 
 ---
@@ -258,7 +258,7 @@ $env:LIB     = "$dx\Lib\x86;$msvc\lib;$sdk\Lib"
 | `check_configtool_layout.py` | 用 `check_ltcg.py --layout` 在完整代码检查后按对应区间解释地址差异。默认汇总差异只涉及同一目标位移的前五组区间。加 `--detail` 列出全部组的来源地址和单字段差异。两种路径均可用。加 `--check-against DIR` 对照同一路径模式下保存的 EXE 与 MAP，任一原始匹配区间退化时返回 1。 |
 | `check_configtool_icf.py` | 由 `check_ltcg.py --icf` 调用，先做全代码检查，再用相同对象临时链接，对照同体函数折叠位置。两种路径均可用，`--detail` 列出例外。 |
 | `check_configtool_image.py` | 校验两版原件、PE 结构、Rich、导入槽、RTTI、资源、可写数据与重定位。与原路径构建配套时加 `--original-boost-path`。 |
-| `check_configtool_shared.py`、`check_configtool_dialog.py` | 前者独立链接共享库并验证接口，后者在临时目录分别运行原版和重建版，比较 8 组常规操作、1 组音量往返、2 组输入页切换、6 组部分设置载入、2 组跨目录启动和 3 组文件占用情形。加 `--single-instance` 另测重复启动、`/NoMutex` 和退出后重开，期间会短暂使用与游戏共用的互斥量。 |
+| `check_configtool_shared.py`、`check_configtool_dialog.py` | 前者独立链接共享库并验证接口，后者在临时目录分别运行原版和重建版，比较 8 组常规操作、3 组音量和全屏边界值、1 组音量往返、2 组输入页切换、6 组部分设置载入、2 组跨目录启动和 3 组文件占用情形。加 `--single-instance` 另测重复启动、`/NoMutex` 和退出后重开，期间会短暂使用与游戏共用的互斥量。 |
 | `match_report.py` | 从 `config/configtool_symbols.csv` 读取 track 行，使用 Capstone 5 解码并核对已知目标、全局对象成员偏移及紧邻函数的 x86 跳转表，另验控件 ID 和三组 DirectInput 格式表。`--diff 关键词` 定位差异，`--check` 按实际路径逐名检查掩码、引用和 RAW 基线。正式验收使用 `--check --original-boost-path`，防止误用本机路径构建。 |
 | `compare_exe.py` / `peinfo.py` / `rsrc.py` | 整 EXE 对比（PE 头/Rich Header/节区/导入表）、PE 解析、资源抽取 |
 | `analyze_ghidra.py` + `tools/ghidra/` | Ghidra 无头反编译；`build/decomp/config_tool/<8位小写地址>.c` 已含指定导出区间内 399 份伪代码（`build/` 被忽略，丢失可重跑） |
