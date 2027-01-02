@@ -125,6 +125,26 @@ if ($LASTEXITCODE -ne 0) { throw '实机对照失败' }
    - **负向排他**：`boost::current_exception()` / `copy_exception()` 会暴增至 `11,435/11,484` 且破坏 `Rich`/`IAT`/`HL`，原版未调用；`FilePath`/`DirectInput`/`NativeWindow` 加入 `boost/bind` 或 `thread.hpp` 反而使 `N=9,028 (-9)` 并丢 5～9 个 RAW。
    - **共享模块只读核实**：`griefsyndrome.exe` 与 `ConfigTool.exe` 的 `CFileReader`（8 槽虚表）、`CFileWriter`（7 槽虚表）、`CDirectInput`、`CModulePath` 已基本覆盖，而 `CNativeWindow`/`CNativeDialog` 不存在于 `griefsyndrome.exe` 中。B 线（`0041efce → 0041f05f`）26 个调用方已全部在 `s290` 同址，本轮 5 批未找到恢复 `0x41efce` 且无退化的改动。
 
+### 2027-01-02 G2 两波次六线研究新证据
+
+用户确认将已实证混入构建机名（`GetComputerNameW`）的 `?A0x` 匿名命名空间编号（`.data` 14 B）归为「机器环境非确定性元数据」（已同步写入 `docs/逐字节一致计划.md` 与 `GEMINI.md`）。本轮在私有目录 `build/swarm/g2_{e_flags,f_headers_dead,g_icf_engine,w2_comdat_forensics,w2_real_boost_n,w2_tu_and_bind}/` 下连续完成两波次六线研究；未修改正式 `src/`、`config/`、`tools/` 或 `build/ConfigTool.*`，无零退化可合入补丁，但彻底破译了 `link.exe` 的 ICF 选主算法、`.reloc` 预留 `N` 累加公式并完成静态节零残留审计：
+
+1. **`link.exe` `/OPT:ICF` 精确选主机制（G 线，已破案）。**
+   - 只读反汇编 `link.exe` `0x0045fc40 (IcfMain)` 与 `0x0045da80 (cmp_con)`：所有满足条件的 COMDAT（**含最终被 `/OPT:REF` 裁掉的死 COMDAT**）按输出节尾插进 `group->rgpcon`，经 `MSVCR100.dll!qsort` 排序后保留下标更小者。
+   - **无 `/VERBOSE:REF`/`/VERBOSE:ICF` 时名称表 `0x4c44e0` 为空**，`cmp_con` 第 7 级 `strcmp` 恒返回 `0`（完全平局），选主 **100% 由 `MSVCR100.dll!qsort`（`CUTOFF=8` 非稳定分区）在整张 `group->rgpcon`（含死 COMDAT）上的执行轨迹决定**。黑盒验证 BB1 `8/8`、BB2（`ndead=0..16`）`17/17` 全部精确命中，并证实 LTCG 与非 LTCG 共享同一 `group('.text')->rgpcon`。
+   - **统计指纹锁定唯一根因**：`s290orig` vs `orig` 在 `135` 个高可观测（`span >= 512 B`）折叠组中，`.text`（98 组）不一致率 **`42/98 (42.9%)`**，而 `.text$x`（37 组）仅 **`6/37 (16.2%)`**（恰等于纯 `.text` 级联重哈希翻转率）。仅加 1 个 0 字节死 `.text` COMDAT 即翻转 `73/75` 换位项（含 40/45 个未修改的 `libcpmt`/`LIBCMT` 符号）并诱发 `0x401370` 边界变化。此前针对单个锚点的局部抢救式试探在 `rgpcon` 未对齐前必触发全局洗牌。
+2. **`.reloc` 预留 `N` 精确累加公式与静态节零残留审计（W2-A 线）。**
+   - 只读反汇编 `0x0047225d..0x00472296` 与 `0x004591e0`：`vsz = 2 * N + 10 * min(P, N)`（`P=115` → `N=9,293` vs `9,037`，差 `+256` 项 = `+512 B`）。`N` 在 Pass 1（先于 `/OPT:REF` 与 `/OPT:ICF`）按 1:1 累加所有非排除节（`.text`、`.text$x`、`.rdata`、`.data`、`.xdata$x`、`.CRT`）的 **`IMAGE_REL_I386_DIR32 (type == 6)`**（跳过 `/GL` IL、重复 COMDAT、`LNK_REMOVE` 与调试/导入节）。11 组探针验证**全部误差 `+0`**。
+   - **闭环拆解**：`9,037 = 6,755`（237 个非 IL `LIB:obj`）+ `2,282`（5 个 LTCG `.obj` 及链接器生成）；`/OPT:NOREF /OPT:NOICF` 多出的 20 个 `.obj` 精确 `129` 项（`9,166 - 9,037 = 129`）。
+   - **零残留审计**：`.reloc` 14 页差异全在 `.text`（7 对相邻页 `+k/-k` 抵消，目录差 `8 B` 全由奇数页零字填充 `38 vs 34`）；`.rdata`（`40,448 B`）中 `135` 个 `FuncInfo` 多重集 100% 相等，仅 3 块 `.xdata$x` 互换、`0x0044007c` 3 个 `CatchableType` 循环轮换、16 项 SafeSEH 偏移及元数据，**`0 B` 未解释字节**；`.data`（`22,528 B`）除 `?A0x` 14 B 外 **`0 B` 残留**。
+3. **编译/链接工程参数、`bjam` 与 5-TU 拆分排他性验证（E 线 91 项 + W2-C 线 51 项）。**
+   - E 线：分项目 `/Fd`、`/Z7`、`/MP`、`/GF`、`/OPT:ICF=N`、`.obj`/`.lib` 改名、`/LIBPATH:`、`/RELEASE`、`/SAFESEH` 全部零差异；应用必须保留调试信息；Boost `filesystem` 必须带调试信息（否则丢 3 RAW），`bjam` 加 `/GL` 使 Rich `171: 66→61; 175: 5→10`，反证恰好链接进 5 个未开 `/GL` 的 Boost `.obj`；`/PDBALTPATH` 等长即无差异。
+   - W2-C 线：拆出 `FileIO`/`InputDialog`/`InputEdit`/`InputState` 几乎全破坏 IAT 或边界且 `N` 死锁 `9,037`，现有 5-TU 归属获强反证支持；`orig` 锁定 `std::tr1::bind`；`ConfigDialog.cpp` 中 `<boost/bind.hpp>` 唯一生效的是 `<boost/bind/placeholders.hpp>`，且实证原版 5 个 LTCG TU 中**恰好只有 `ConfigDialog.cpp`** 引入它（`0 TU → 9,028`、`1 TU → 9,037`、`≥2 TU → 9,028`）。
+4. **Boost 头文件组合、共享类未存活方法与低 `.text$x` 约束（F 线 234 条 + W2-B 线 230 条）。**
+   - `boost/exception/all.hpp`、11 个 `boost/exception/*` 子头与 10 个常见 Boost 头全零差异。`boost/thread/future.hpp` 即使带 `BOOST_ALL_NO_LIB` 仍因 `CreateEventA` + `SetEvent` 导致 `Rich=159` 与 IAT 26 槽重排，可排除。
+   - `unique_lock<mutex>::try_lock()` 的 `N+152` 源于内部 `boost::throw_exception(lock_error)`（`ΔNR=(+34,+18)`），且 4 组凑到 `N=9,285~9,308`、`471,040 B` 的组合均触发边界偏移与严重退化（`exact13=0`），证实 `N=9,293` 仅是必要非充分条件。
+   - **下一阶段约束**：结合 `.text$x` 仅翻转 `6/37 (16.2%)` 的统计事实，后续应优先在 5 个 LTCG `.obj` 中排查**低 `.text$x` 增量、零新 API 导入**的真实非异常死代码/模板（如 `tr1::bind+function` `(+54~63,+2)`、宽路径 `path` 赋值 `(+2~4,0)`、`shared_ptr/shared_array` `(+12,+1)`、字符串操作等），而非大量增加 `.text$x` 的 `throw_exception` 类。
+
 ### 检查范围与边界
 
 | 范围 | 通过检查 | 代码长度 | 同址 | 原始内容相同 |
