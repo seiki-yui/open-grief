@@ -100,6 +100,31 @@ if ($LASTEXITCODE -ne 0) { throw '实机对照失败' }
 
 第一、二项的增减来自未通过结构检查的样本，仅用于定位，不得写入正式清单。第三项的结构通过也不代表 RAW 无退化。
 
+### 2027-01-02 G1 三线并行研究新证据
+
+接手复核后（`m1/configtool`、`54a0f2b`，源码与区间清单 `69f0a02`），在独立私有目录 `build/swarm/g1_{a_layout,b_reloc,d_boost_bss}/` 下按「同目录对照 → 候选 → 恢复对照」完成三线并行研究。本轮均未修改正式 `src/`、`config/`、`tools/` 或 `build/ConfigTool.*`，无零退化可合入补丁，但取得了三项关键机理与排他性进展：
+
+1. **VC10 `?A0xXXXXXXXX` 匿名命名空间编号精确算法（D 线，已破案）。**
+   - 只读定位本地 MSVC 10.0 RTM `c1xx.dll`（`ImageBase=0x4f400000`）中 `"?A0x%08x"` 唯一交叉引用 `0x4f44a851` → 生成函数 `0x4f44ca90`：调用 `KERNEL32.dll!GetComputerNameW`（缓冲区 `0x10`）与 `mspdb100.dll!SigForPbCb`（未最终取反的标准反射 CRC32，`poly=0xEDB88320`）。
+   - 等价算法：`h1 = SigForPbCb(COMPUTERNAME_ascii, 0xFFFFFFFF)`；`norm_path = GetShortPathNameW(dirname(GetLongPathNameW(path).lower())) + '\\' + basename(GetLongPathNameW(path).lower())`；`h2 = SigForPbCb(norm_path_ascii, h1)`；`h3 = SigForPbCb(b'\x00', h2)` → `"?A0x%08x" % h3`。
+   - **217 / 217 实测全中**（`namespace8` 183 份 + 新编 29 份 + 2 份 UNC 路径 + 3 份 Boost 关键 `.obj`）。实测与 COFF 时间戳、`__FILE__`/`#line`、文件内容、`/Od`/`/O2`、`/Zi`/`/Z7`、`/FC`、`/GL`、大小写/正反斜杠/`.`/`..`/8.3 短名实参均无关。
+   - **`01aeca34` vs `0536f250` 结案**：两者均编自本机 `SEIKI-LAPTOP`（`h1=0x6f3b04f5`），仅因实际规范化路径不同（`d:\programs\ENVIRO~1\BOOST_~2\libs\system\src\error_code.cpp` vs `c:\home\lib\boost\libs\system\src\error_code.cpp`）。
+   - **`griefsyndrome.exe` 双哈希交叉印证**：`orig/gs_1.1/griefsyndrome.exe` 中 `bc26379f`（`error_code.cpp`）与 `d7da2d8f`（`codecvt_error_category.cpp`）逆算回根节点的状态均精确等于 `0x1874e5de`（偶合概率 $2^{-32}$），证明两程序同用该算法且原构建机启用 NTFS 8.3 短名（`FILESY~1`）。
+   - **`.data` 14 B 差异影响**：`ConfigTool.exe` 的 `.data` 节全部 14 B 差异均来自 `?A0x51480d9e` vs `?A0x01aeca34`。因混入未知原作者 `GetComputerNameW`（搜索 365,942 个合理本机路径与 3,171 个常见机名均 0 命中），本机原生 `cl.exe` 在未知机名时数学上无法自然复现 `51480d9e`。此前 Boost 版本/`BOOST_ERROR_CODE_HEADER_ONLY`/`@rsp`/`/Z7`/8.3 猜测可正式结案；是否将其认定为机器环境非确定性元数据待决策，严禁修改编译器或二进制绕过。
+2. **`.bss` 7 项偏移与 C 线核对（D 线）。**
+   - 全部 7 个位移目标集中在 `[0x449f38, 0x449f54)`：`s_windowMap` 初始化 guard 晚 `+24 B`（`0x449f38 → 0x449f50`），`bad_exception`/`bad_alloc` 的异常对象及 guard 统一提前 `-4 B`。`s_windowMap` 本体（`0x449f28`）已同址。
+   - 仅将 `GetWindowMap()` 移到 `NativeWindow.cpp` 顶部即可让全部 7 个 `.bss` 偏移归位且 `.reloc` 目录回到原版 `12,460 B`，但当前结构下引发 LTCG 重排使 RAW 由 `870 → 731`（丢 `OnHScroll` 及两个 `message`），暂不可合入，留待上游结构厘清后联合评估。
+   - 复核 `func24/strict.csv` 171 条记录：`valid=1` 共 60 条，`gain > loss` 为 0 条；C 线（5 个 FuncInfo 提前 52 B）维持暂停。
+3. **链接归档与 `_Tree` 模板边界排他性验证（A 线，118 例）。**
+   - 交叉核对 `s290local` 与同批 `/OPT:NOICF`：当前基线中 `_Insert`/`_Buynode` 留在 `NativeWindow.obj`（`~wstring` 之后），而 `operator++`/`operator--` 留在 `ConfigDialog.obj`（`~wstring` 之前），与 R13 最小五项补偿镜像相反。
+   - **直接传 5 个 `.obj` 给 `link.exe`（30 种排列）全部失配 IAT 与入口 `0xe6b7`**，证实 4 个共享 `.obj` 必须通过静态库按需拉入；双静态库成员内部顺序无关；命令行顺序必须 `Common.lib` 先于 `NativeUI.lib`（反序多出 `0x401380`）；所测 2+2、1+3 与单库分组中仅 `Common={DI,FP}` + `NativeUI={ND,NW}` 保留 `871` 段基线。
+   - 物理验证 R13：`cd_inc_nw_before_boost` 使 `00409c50` 跨侧（`004051d0 → 00409a40`），`004094f0` 精确再移 `-80 B`（`-224 → -304 B`，`tot=715`）；`nw_addwin_vtype` 与 `nd_dtor_outofline` 使 `0040abb6` 从 `-1` 切换为 `+7`。
+   - 实证 `ConfigDialog.cpp` 第 4 行 `#include <map>` 在 `<boost/filesystem.hpp>` 前确为原版顺序（移除或移后均退化 `-6` RAW）。4 批恢复对照 `.text` SHA-256 全部 100% 复现。
+4. **`.reloc` 预留 `-256` 项新机理与 B 线核实（B 线，5 批实验，10 次对照/恢复全同）。**
+   - **重大机理发现**：任意非 `static` 外部链接函数在 5 个 LTCG `.obj` 中触发 `boost::throw_exception(E)`（实例化 `clone_impl<error_info_injector<E>>`）时，即使被 `/OPT:REF` **完全清除、零新增存活 MAP 符号（恒为 2,285）**，仍会在 **`Rich=OK (9项, imp=157, ltcg=5)`、`IAT=OK (127槽)`、`HIGHLOW=5,912`** 下稳定增加 `.reloc` 预留 `N`（`+105`～`+194` 项，跨 TU 恒定且可线性叠加，如 `system_error +137` 与 `logic_error +117` 得 `9,291`）。严禁人为塞入无原件依据的异常凑数；后续应追查原版 5 个 LTCG `.obj` 中真实存在但被裁掉的共享模板/异常实例。
+   - **负向排他**：`boost::current_exception()` / `copy_exception()` 会暴增至 `11,435/11,484` 且破坏 `Rich`/`IAT`/`HL`，原版未调用；`FilePath`/`DirectInput`/`NativeWindow` 加入 `boost/bind` 或 `thread.hpp` 反而使 `N=9,028 (-9)` 并丢 5～9 个 RAW。
+   - **共享模块只读核实**：`griefsyndrome.exe` 与 `ConfigTool.exe` 的 `CFileReader`（8 槽虚表）、`CFileWriter`（7 槽虚表）、`CDirectInput`、`CModulePath` 已基本覆盖，而 `CNativeWindow`/`CNativeDialog` 不存在于 `griefsyndrome.exe` 中。B 线（`0041efce → 0041f05f`）26 个调用方已全部在 `s290` 同址，本轮 5 批未找到恢复 `0x41efce` 且无退化的改动。
+
 ### 检查范围与边界
 
 | 范围 | 通过检查 | 代码长度 | 同址 | 原始内容相同 |
