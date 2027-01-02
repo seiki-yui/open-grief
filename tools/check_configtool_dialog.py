@@ -4,6 +4,7 @@
 仅操作本次启动的测试进程。运行期间请保持手柄连接状态不变。
 """
 
+import argparse
 from contextlib import contextmanager, ExitStack
 import ctypes as ct
 from ctypes import wintypes as wt
@@ -70,9 +71,10 @@ def owner(window):
 
 
 class Dialog:
-    def __init__(self, proc):
+    def __init__(self, proc, *, startup_error=False):
         self.proc = proc
-        self.hwnd = self.find(VOLUME, FULLSCREEN, TABS, IDOK)
+        # 重复启动的提示框没有所属主窗口。
+        self.hwnd = None if startup_error else self.find(VOLUME, FULLSCREEN, TABS, IDOK)
 
     def find(self, *controls, modal=False):
         found = []
@@ -125,7 +127,8 @@ class Dialog:
 
     def acknowledge_error(self):
         box = self.find(MESSAGE_TEXT, modal=True)
-        require(not USER.IsWindowEnabled(self.hwnd), "提示框出现时主窗口未禁用")
+        if self.hwnd:
+            require(not USER.IsWindowEnabled(self.hwnd), "提示框出现时主窗口未禁用")
         text = []
         for control in (0, MESSAGE_TEXT):
             buf = ct.create_unicode_buffer(256)
@@ -206,14 +209,14 @@ def read_files(directory):
 
 
 @contextmanager
-def launch(exe):
+def launch(exe, *, cwd=None, args=("/NoMutex",), startup_error=False):
     startup = subprocess.STARTUPINFO()
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = subprocess.SW_HIDE
-    proc = subprocess.Popen([str(exe), "/NoMutex"], cwd=exe.parent, startupinfo=startup,
+    proc = subprocess.Popen([str(exe), *args], cwd=cwd or exe.parent, startupinfo=startup,
                             stdin=subprocess.DEVNULL)
     try:
-        yield Dialog(proc)
+        yield Dialog(proc, startup_error=startup_error)
     finally:
         if proc.poll() is None:
             proc.kill()
@@ -261,6 +264,80 @@ def exercise(exe, scenario, initial, final):
             require(bindings[:108] == before[1][:108] and bindings[120:] == before[1][120:],
                     "键盘或手柄的按键映射发生变化")
     return start, end, code, after
+
+
+def exercise_directory(exe, defaults, existing):
+    """启动目录和程序目录不同时，两个设置文件都应在程序目录中读写。"""
+    with tempfile.TemporaryDirectory(prefix="start-", dir=exe.parent.parent) as tmp:
+        work = Path(tmp) / "working directory"
+        program = Path(tmp) / "program directory"
+        work.mkdir()
+        program.mkdir()
+        copy = program / exe.name
+        copy.write_bytes(exe.read_bytes())
+
+        # 启动目录中始终有两份合法但内容不同的设置，能检测错误读取和错误写入。
+        other, other_keys = map(bytearray, defaults)
+        struct.pack_into("<i", other, 4, 13)
+        struct.pack_into("<i", other, 28, 1)
+        struct.pack_into("<i", other_keys, 9 * 4, 31)
+        (work / "config.dat").write_bytes(other)
+        (work / "keyconfig.dat").write_bytes(other_keys)
+
+        config, keys = map(bytearray, defaults)
+        if existing:
+            struct.pack_into("<3i", config, 4, 72, 35, 86)
+            struct.pack_into("<i", config, 28, 1)
+            struct.pack_into("<i", keys, 9 * 4, 17)
+            struct.pack_into("<i", keys, (30 + 18 + 4) * 4, 0x306)
+            (program / "config.dat").write_bytes(config)
+            (program / "keyconfig.dat").write_bytes(keys)
+        before = read_files(program)
+        with launch(copy, cwd=work) as dialog:
+            state = dialog.wait_for(72, 1) if existing else dialog.wait_for(100, 0)
+            final = dialog.change(42, 0) if existing else dialog.change(67, 1)
+            require(read_files(program) == before, "确认前程序目录中的文件发生变化")
+            dialog.command(IDOK)
+            code = dialog.proc.wait(timeout=LIMIT)
+        require(code == 0, f"进程返回码 {code}")
+        require(read_files(work) == (other, other_keys), "改写了启动目录中的文件")
+        struct.pack_into("<i", config, 4, final[0])
+        struct.pack_into("<i", config, 28, final[1])
+        after = read_files(program)
+        require(after == (config, keys), "程序目录中的设置或按键与预期不同")
+        return state, final, code, after
+
+
+def exercise_single_instance(exe):
+    """通过两个测试进程验证重复启动提示和命令行参数，退出时不保存设置。"""
+    before = read_files(exe.parent)
+    results = []
+    with launch(exe, args=()) as first:
+        initial = first.wait_for(100, 0)
+        for args in ((), ("/nomutex",), ("/NoMutex", "extra")):
+            with launch(exe, args=args, startup_error=True) as second:
+                message = second.acknowledge_error()
+                code = second.proc.wait(timeout=LIMIT)
+            require(message[0] == "Error" and code == 0xffffffff,
+                    f"重复启动 {args} 返回码 {code}，标题 {message[0]!r}")
+            require(not results or results[0] == message, f"重复启动 {args} 时提示不同")
+            results.append(message)
+            first.wait_for(100, 0)
+            require(before == read_files(exe.parent), f"重复启动 {args} 时改写了设置文件")
+        with launch(exe) as second:
+            require(second.wait_for(100, 0) == initial, "第二个窗口的初始设置不同")
+            second.cancel(True)
+            require(second.proc.wait(timeout=LIMIT) == 0, "第二个窗口退出失败")
+        first.wait_for(100, 0)
+        first.cancel(True)
+        require(first.proc.wait(timeout=LIMIT) == 0, "第一个窗口退出失败")
+    # 首个进程退出后，不传任何参数应能再次打开主窗口。
+    with launch(exe, args=()) as reopened:
+        reopened.wait_for(100, 0)
+        reopened.cancel(True)
+        require(reopened.proc.wait(timeout=LIMIT) == 0, "重新打开的窗口退出失败")
+    require(before == read_files(exe.parent), "重复启动或取消退出改写了设置文件")
+    return results
 
 
 def exercise_volume(exe, defaults):
@@ -404,7 +481,7 @@ def exercise_busy(exe, defaults, busy):
     return start, end, alerts, partial, code, after
 
 
-def compare():
+def compare(*, single_instance=False):
     root = Path(ROOT)
     target = load_config()["target"]["config_tool"]
     source = root / target["original_exe"]
@@ -430,6 +507,16 @@ def compare():
             exe.parent.mkdir()
             exe.write_bytes(content)
             programs.append(exe)
+        if single_instance:
+            run = []
+            for exe in programs:
+                try:
+                    run.append(exercise_single_instance(exe))
+                except (RuntimeError, subprocess.TimeoutExpired) as error:
+                    raise RuntimeError(f"单实例 / {exe.parent.name}，{error}") from error
+            require(run[0] == run[1], "两个版本的重复启动提示不同")
+            print("三次重复启动提示一致，/NoMutex 可打开第二个窗口，全部退出后正常重开", flush=True)
+
         for scenario, initial, final in cases:
             run = []
             for exe in programs:
@@ -491,6 +578,17 @@ def compare():
             require(run[0] == run[1], f"{case} 时两个版本的控件或文件不同")
             print(f"{case}，已有字段、补齐的默认值及两个文件一致", flush=True)
 
+        for existing in (False, True):
+            case = "程序目录已有设置" if existing else "程序目录首次保存"
+            run = []
+            for exe in programs:
+                try:
+                    run.append(exercise_directory(exe, defaults, existing))
+                except (RuntimeError, subprocess.TimeoutExpired) as error:
+                    raise RuntimeError(f"{case} / {exe.parent.name}，{error}") from error
+            require(run[0] == run[1], f"{case} 时，两个版本的控件或文件不同")
+            print(f"{case}，从其他目录启动时均只读写程序目录中的设置", flush=True)
+
         messages = []
         for busy in (("keyconfig.dat",), ("config.dat",), ("keyconfig.dat", "config.dat")):
             run = []
@@ -509,4 +607,7 @@ def compare():
 
 
 if __name__ == "__main__":
-    compare()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--single-instance", action="store_true",
+                        help="另外测试原版单实例限制，运行期间请勿启动游戏或其他配置工具")
+    compare(single_instance=parser.parse_args().single_instance)
