@@ -1,6 +1,6 @@
 """在区间和引用验证后，按地址字段解释 ConfigTool 代码原始字节的差异。"""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 
@@ -163,6 +163,35 @@ def check_progress(previous, current, detail=False):
     return not lost
 
 
+def group_targets(regions):
+    """只按变化字段指向的确切地址配对。相对分支还要求来源区间同址。"""
+    groups = defaultdict(list)
+    for row in regions:
+        if not row.changes:
+            continue
+        if row.original != row.built and any(c.relative for c in row.changes):
+            continue
+        targets = {(c.target, c.destination) for c in row.changes}
+        if len(targets) == 1:
+            groups[targets.pop()].append(row)
+    return sorted(groups.items(), key=lambda item: (-len(item[1]), item[0]))
+
+
+def report_targets(regions, detail):
+    groups = group_targets(regions)
+    if not groups:
+        return
+    print(f"差异仅由同一目标的位移解释的区间共 {sum(len(rows) for _, rows in groups):,} 个，"
+          f"涉及 {len(groups):,} 组目标地址" + ("。" if detail or len(groups) <= 5 else "，列出前五组。"))
+    for (target, destination), rows in (groups if detail else groups[:5]):
+        fields = sum(len(row.changes) for row in rows)
+        different = sum(c.different for row in rows for c in row.changes)
+        print(f"  目标 {target:08x} → {destination:08x}（{destination - target:+d} B），"
+              f"{len(rows):,} 个区间，{fields:,} 个字段，不同 {different:,} B")
+        if detail:
+            print("    来源 " + " ".join(f"{va:08x}" for va in sorted(row.original for row in rows)))
+
+
 def report(regions, ranges, anchor, detail=False):
     """只展示已通过完整代码检查的区间，不把相同位移或相同内容算作同址。"""
     if len(regions) != len(ranges) or any(ranges.get(r.built) != r.original for r in regions):
@@ -179,6 +208,7 @@ def report(regions, ranges, anchor, detail=False):
     if relative:
         print("最常见的相对分支编码差值（重建减原版） "
               + "，".join(f"{delta:+d} B × {n}" for delta, n in relative.most_common(5)))
+    report_targets(regions, detail)
     if detail:
         for row in sorted(regions, key=lambda r: r.original):
             if len(row.changes) == 1:

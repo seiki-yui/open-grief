@@ -6,7 +6,9 @@ import io
 import struct
 import unittest
 
-from check_configtool_layout import check_progress, check_raw_regions, explain, explain_transition, report
+from check_configtool_layout import (
+    check_progress, check_raw_regions, explain, explain_transition, group_targets, report, report_targets,
+)
 
 
 def sample(start, pointer, target):
@@ -65,6 +67,37 @@ class RawRegionTests(unittest.TestCase):
 
 
 class LayoutTests(unittest.TestCase):
+    def test_target_groups_require_a_single_cause(self):
+        a = region(target=8)
+        b = region(0x1100, moved=-16, pointer=8, target=-16)
+        c = region(0x1200, target=8)
+        rest = [region(0x1300), region(0x1400, moved=8), region(0x1500, moved=8, target=16),
+                region(0x1600, pointer=8, target=8)]
+        self.assertEqual(group_targets([b, a, c] + rest),
+                         [((0x800, 0x808), [a, c]), ((0x403000, 0x403008), [b])])
+
+    def test_target_groups_count_repeated_uses_once_per_region(self):
+        old, a = sample(0x1000, 0x800, 0x800)
+        new, b = sample(0x1000, 0x901, 0x901)
+        rows = [region(0x1100, target=0x101), explain(0x1000, 0x1000, "重复", old, new, a, b, (1,))]
+        with redirect_stdout(io.StringIO()) as out:
+            report_targets(rows, True)
+        self.assertIn("目标 00000800 → 00000901（+257 B），2 个区间，3 个字段，不同 6 B", out.getvalue())
+        self.assertIn("来源 00001000 00001100", out.getvalue())
+
+    def test_target_groups_distinguish_destinations_and_limit_summary(self):
+        rows = [region(0x1000 + 16 * i, target=i) for i in range(6, 0, -1)]
+        for detail, count in ((False, 5), (True, 6)):
+            with redirect_stdout(io.StringIO()) as out:
+                report_targets(rows, detail)
+            text = out.getvalue()
+            self.assertIn("共 6 个，涉及 6 组目标地址", text)
+            self.assertEqual(text.count("目标 00000800"), count)
+            self.assertEqual("00000806" in text, detail)
+        with redirect_stdout(io.StringIO()) as out:
+            report_targets([region()], False)
+        self.assertEqual(out.getvalue(), "")
+
     def test_regression_explains_both_ends_from_previous_build(self):
         before = region(moved=32, target=32)
         after = region(moved=80, pointer=-4, target=24)
