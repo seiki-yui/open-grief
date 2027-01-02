@@ -7,8 +7,10 @@ import struct
 import unittest
 
 from check_configtool_layout import (
-    check_progress, check_raw_regions, explain, explain_transition, group_targets, report, report_targets,
+    check_progress, check_raw_regions, explain, explain_transition, group_targets, page_conflicts,
+    report, report_spacing, report_targets, throw_terminator,
 )
+from check_ltcg import Block
 
 
 def sample(start, pointer, target):
@@ -20,6 +22,62 @@ def region(start=0x1000, moved=0, pointer=0, target=0):
     old, a = sample(start, 0x403000, 0x0800)
     new, b = sample(start + moved, 0x403000 + pointer, 0x0800 + target)
     return explain(start, start + moved, "示例", old, new, a, b, (1,))
+
+
+class SpacingTests(unittest.TestCase):
+    def test_last_four_bytes_fit_but_last_three_cross(self):
+        self.assertEqual(page_conflicts(0xffc, 0xffc, 1, (0,)), [])
+        self.assertIsNone(page_conflicts(0xffc, 0x1000, 1, (0,)))
+        self.assertEqual(page_conflicts(0xffd, 0x1000, 1, (0,)), [0xffd, 0xffe, 0xfff])
+        self.assertIsNone(page_conflicts(0xffd, 0xfff, 1, (0,)))
+
+    def test_each_skipped_position_needs_a_witness(self):
+        self.assertEqual(page_conflicts(0x1f70, 0x1f90, 16, (125, 141)), [0x1ffd, 0x1ffd])
+        for fields in ((125,), (141,), ()):
+            self.assertIsNone(page_conflicts(0x1f70, 0x1f90, 16, fields))
+        for args in [(32, 16, 16), (8, 16, 16), (16, 16, 0)]:
+            self.assertIsNone(page_conflicts(*args, (0,)))
+
+    def test_only_a_decoded_final_throw_call_owns_a_cc(self):
+        block = Block(b"\xe8\0\0\0\0", [], {}, [], {}, 1, {1: 100}, b"")
+        self.assertTrue(throw_terminator(block, {100}, ()))
+        self.assertFalse(throw_terminator(block, {100}, (1,)))
+        self.assertFalse(throw_terminator(block, {200}, ()))
+        self.assertFalse(throw_terminator(replace(block, operands={}), {100}, ()))
+        self.assertFalse(throw_terminator(replace(block, body=b"\xe9\0\0\0\0"), {100}, ()))
+        self.assertFalse(throw_terminator(replace(block, tables={1: [0]}), {100}, ()))
+
+    def test_call_alignment_and_runtime_gap(self):
+        call = Block(b"\x90" * 11 + b"\xe8\0\0\0\0", [], {}, [], {}, 16, {12: 42}, b"")
+        last = Block(b"\xc3" * 12, [], {}, [], {}, 0, {}, b"")
+        with redirect_stdout(io.StringIO()) as out:
+            report_spacing("示例", {0xff0: last, 0xfd0: call}, 0xffc, {42},
+                           [(0xffd, 7)], [0x1000], detail=True)
+        self.assertIn("CC 1 B，16 B 对齐 15 B", out.getvalue())
+        self.assertIn("未解释 0 处", out.getvalue())
+        self.assertIn("00000ffd 前 1 B", out.getvalue())
+        self.assertIn("候选字段 00000ffc+3=00000fff", out.getvalue())
+
+    def test_spacing_preserves_table_and_reports_unexplained_gaps(self):
+        table = Block(b"1234567", [], {}, [], {8: [0] * 3}, 12, {}, b"\xcc")
+        last = Block(b"\xc3" * 24, [], {}, [], {}, 0, {}, b"")
+        with redirect_stdout(io.StringIO()) as out:
+            report_spacing("示例", {0xfd0: table, 0xff0: last}, 0x1008, set(), [], [0xfd8])
+        self.assertIn("16 B 对齐 12 B", out.getvalue())
+        self.assertIn("未解释 0 处", out.getvalue())
+        with redirect_stdout(io.StringIO()) as out:
+            report_spacing("示例", {0xfd0: replace(table, padding=28), 0x1000: last},
+                           0x1018, set(), [], [0xfd8])
+        self.assertIn("未解释 1 处", out.getvalue())
+
+    def test_repeated_page_steps_and_missing_terminal_cc(self):
+        a = Block(b"\xc3", [], {}, [], {}, 47, {}, b"")
+        b = Block(b"\x90" * 155 + b"\xe8\0\0\0\0", [], {}, [], {}, 0, {156: 42}, b"")
+        with redirect_stdout(io.StringIO()) as out:
+            report_spacing("示例", {0xf60: a, 0xf90: b}, 0x1030, {42}, [], [0x100d, 0x101d], True)
+        self.assertIn("避免跨页 32 B", out.getvalue())
+        self.assertIn("00000f70+141=00000ffd、00000f80+125=00000ffd", out.getvalue())
+        self.assertIn("未解释 1 处", out.getvalue())
 
 
 class RawRegionTests(unittest.TestCase):

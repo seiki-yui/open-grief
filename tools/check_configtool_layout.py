@@ -24,6 +24,83 @@ class Region:
     changes: tuple[Change, ...]
 
 
+def page_conflicts(first, actual, step, fields):
+    """只检查已观察到的间隙。每个被跳过的起点都要有跨页的四字节字段。"""
+    def conflict(start):
+        return next((start + off for off in fields if (start + off) % 4096 > 4092), None)
+
+    if step <= 0 or actual < first or (actual - first) % step or conflict(actual) is not None:
+        return None
+    conflicts = []
+    for start in range(first, actual, step):
+        field = conflict(start)
+        if field is None:
+            return None
+        conflicts.append(field)
+    return conflicts
+
+
+def throw_terminator(block, throw_targets, absolute):
+    """VC10 在两种抛异常的末尾调用后保留一个 CC。函数体基线仍按去尾后的长度统计。"""
+    size = len(block.body)
+    return (not block.tables and size >= 5 and block.body[-5] == 0xe8 and size - 4 not in absolute
+            and block.operands.get(size - 4) in throw_targets)
+
+
+def report_spacing(label, blocks, stop, throw_targets, runtime, relocs, detail=False):
+    """从已核验的区间和 HIGHLOW 解释间隙。不能解释的排列只报告，不用推断替代字节检查。"""
+    from check_configtool_runtime import offsets
+
+    def show(addr, first, step, witness):
+        if detail and witness:
+            causes = (f"{start:08x}+{field - start}={field:08x}"
+                      for start, field in zip(range(first, addr, step), witness))
+            print(f"  {label} {addr:08x} 避免跨页 {addr - first} B，候选字段 " + "、".join(causes))
+
+    ordered = sorted(blocks.items())
+    previous = ordered[0][0]
+    ends = [addr for addr, _ in ordered[1:]] + [stop]
+    traps = padding = page = unknown = 0
+    for (addr, block), end in zip(ordered, ends):
+        first = (previous + 15) & ~15
+        # 不从函数体长度推算末端，区间还可能包含已核验的跳转表及表前对齐。
+        size = end - addr - block.padding
+        fields = offsets(relocs, addr, size)
+        trap = int(throw_terminator(block, throw_targets, fields))
+        if trap > block.padding:
+            unknown += 1
+            trap = 0
+        traps += trap
+        witness = page_conflicts(first, addr, 16, fields)
+        if witness is None:
+            unknown += 1
+            if detail:
+                print(f"  {label} {addr:08x} 前的间隙未能按 16 B 对齐和跨页解释")
+        else:
+            padding += first - previous
+            page += addr - first
+            show(addr, first, 16, witness)
+        previous = addr + size + trap
+    if previous != stop:
+        unknown += 1
+    print(f"{label} LTCG 末尾异常调用后 CC {traps} B，16 B 对齐 {padding:,} B，"
+          f"避免 HIGHLOW 跨页 {page} B，未解释 {unknown} 处")
+
+    # MAP 区间未必等于单个物理贡献。只列举能逐字节说明的间隙，不推断其余区间的对齐要求。
+    previous = stop
+    gaps = []
+    for addr, size in sorted(runtime):
+        if addr > previous:
+            fields = offsets(relocs, addr, size)
+            witness = page_conflicts(previous, addr, 1, fields)
+            if witness:
+                gaps.append(f"{addr:08x} 前 {len(witness)} B")
+                show(addr, previous, 1, witness)
+        previous = addr + size
+    if gaps:
+        print(f"{label}运行库中符合跨页规避规律的 MAP 间隙为 " + "、".join(gaps))
+
+
 def explain(va, address, label, old, new, targets, destinations, absolute):
     """按已验证的目标还原字段含义。相对分支的编码同时取决于两端的位置。"""
     absolute = set(absolute)

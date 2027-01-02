@@ -304,7 +304,7 @@ def check_code(original, built, map_path, *, detail=False, full_text=False, rdat
         )
         print(f"已检查 {refs + extra} 处掩码地址引用，指向 {unique} 个不同目标")
     print(f"原版已识别 {slots} 个虚表槽位，"
-          f"块间对齐字节共 {sum(x.padding for x in old.values())} / {sum(x.padding for x in new.values())} B")
+          f"块尾连续 CC 共 {sum(x.padding for x in old.values())} / {sum(x.padding for x in new.values())} B")
     for error in errors:
         print(f"数据校验失败，{error}")
     if passed != len(old) or errors:
@@ -319,7 +319,8 @@ def check_code(original, built, map_path, *, detail=False, full_text=False, rdat
             from check_configtool_rdata import check_rdata
             check_rdata(original, built, pairs, ranges, mr.parse_map(map_path, ("0002",)), zero_records)
         if regions is not None:
-            from check_configtool_layout import explain, report
+            from check_configtool_layout import explain, report, report_spacing
+            from check_configtool_runtime import addresses
             for va, block in old.items():
                 other = new[va]
                 absolute = {i for i in block.operands if original.relocated(va + i)}
@@ -328,6 +329,14 @@ def check_code(original, built, map_path, *, detail=False, full_text=False, rdat
                 regions.append(explain(va, mapping[va], info[va][1], block.body, other.body,
                                        block.operands, other.operands, absolute))
             report(regions, ranges, anchor, detail)
+            throw_targets = {va for va, (_, name) in info.items()
+                             if name in {"_CxxThrowException", "std::_Xout_of_range"}}
+            runtime = [row for row in regions if row.original >= anchor]
+            report_spacing("原版", old, anchor, throw_targets,
+                           [(row.original, row.size) for row in runtime], addresses(original), detail)
+            report_spacing("重建", {mapping[va]: block for va, block in new.items()},
+                           mapping[anchor], {mapping[va] for va in throw_targets},
+                           [(row.built, row.size) for row in runtime], addresses(built), detail)
         if icf:
             from check_configtool_icf import diagnose
             diagnose(built, syms, ranges, detail)
