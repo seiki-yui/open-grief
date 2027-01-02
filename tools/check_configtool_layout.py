@@ -105,6 +105,27 @@ def check_raw_regions(lines, regions, original_path, detail=False):
     return not losses
 
 
+def explain_transition(before, after):
+    """仅用于一侧原始字节匹配的区间。用相同的编码和该侧起点还原引用目标。"""
+    if bool(before.changes) == bool(after.changes):
+        raise ValueError("需要一侧且仅一侧的区间与原始字节相同")
+    matched, changed = (before, after) if after.changes else (after, before)
+    for field in changed.changes:
+        target = field.target
+        if field.relative:
+            target += matched.built - matched.original
+        start, end = (target, field.destination) if after.changes else (field.destination, target)
+        source_delta = after.built - before.built
+        target_delta = end - start
+        encoding_delta = target_delta - source_delta if field.relative else target_delta
+        if encoding_delta != (field.delta if after.changes else -field.delta):
+            raise ValueError(f"区间 0x{before.original:08x} 的地址字段变化与编码不符")
+        kind = "相对分支" if field.relative else "绝对地址"
+        print(f"    0x{before.original:08x}+0x{field.offset:x} {kind}，区间移动 {source_delta:+d} B，"
+              f"目标 0x{start:08x} → 0x{end:08x}（{target_delta:+d} B），"
+              f"编码变化 {encoding_delta:+d}，涉及 {field.different} B")
+
+
 def check_progress(previous, current, detail=False):
     """比较两次完整验证的区间。以原版起点配对，同址变化单独报告。"""
     old = {r.original: r for r in previous}
@@ -117,7 +138,7 @@ def check_progress(previous, current, detail=False):
         if (row.size, row.fields) != (new[va].size, new[va].fields):
             raise ValueError(f"原版区间 0x{va:08x} 的长度或地址字段数不同")
 
-    def compare_sets(title, matches):
+    def compare_sets(title, matches, *, explain_fields=False):
         before = {va for va, row in old.items() if matches(row)}
         after = {va for va, row in new.items() if matches(row)}
         gains, losses = after - before, before - after
@@ -128,13 +149,17 @@ def check_progress(previous, current, detail=False):
                 for va in sorted(items):
                     print(f"  {action}{title} {va:08x}  {old[va].built:08x} → "
                           f"{new[va].built:08x}  {new[va].size} B  {new[va].label}")
+                    if explain_fields:
+                        explain_transition(old[va], new[va])
         return losses
 
     compare_sets("同址", lambda r: r.original == r.built)
-    lost = compare_sets("原始内容相同", lambda r: not r.changes)
+    lost = compare_sets("原始内容相同", lambda r: not r.changes, explain_fields=True)
     if lost:
         first = new[min(lost)]
         print(f"原始内容退化，首个区间 0x{first.original:08x}，{first.label}")
+        if not detail:
+            explain_transition(old[first.original], first)
     return not lost
 
 

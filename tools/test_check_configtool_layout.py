@@ -6,7 +6,7 @@ import io
 import struct
 import unittest
 
-from check_configtool_layout import check_progress, check_raw_regions, explain, report
+from check_configtool_layout import check_progress, check_raw_regions, explain, explain_transition, report
 
 
 def sample(start, pointer, target):
@@ -65,6 +65,46 @@ class RawRegionTests(unittest.TestCase):
 
 
 class LayoutTests(unittest.TestCase):
+    def test_regression_explains_both_ends_from_previous_build(self):
+        before = region(moved=32, target=32)
+        after = region(moved=80, pointer=-4, target=24)
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertFalse(check_progress([before], [after]))
+        text = out.getvalue()
+        self.assertIn("0x00001000+0x6 相对分支，区间移动 +48 B", text)
+        self.assertIn("目标 0x00000820 → 0x00000818（-8 B），编码变化 -56", text)
+        self.assertIn("0x00001000+0x1 绝对地址", text)
+        self.assertIn("目标 0x00403000 → 0x00402ffc（-4 B），编码变化 -4", text)
+
+    def test_gain_reverses_the_field_change_without_reversing_time(self):
+        before = region(moved=80, pointer=-4, target=24)
+        after = region(moved=32, target=32)
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertTrue(check_progress([before], [after], detail=True))
+        text = out.getvalue()
+        self.assertIn("目标 0x00000818 → 0x00000820（+8 B），编码变化 +56", text)
+        self.assertIn("目标 0x00402ffc → 0x00403000（+4 B），编码变化 +4", text)
+        self.assertEqual(text.count("编码变化"), 2)
+
+    def test_detail_explains_each_lost_region_once(self):
+        old = [region(), region(0x1100)]
+        new = [region(0x1100, target=12), region(moved=8)]
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertFalse(check_progress(old, new, detail=True))
+        text = out.getvalue()
+        self.assertEqual(text.count("编码变化"), 2)
+        self.assertIn("区间移动 +8 B，目标 0x00000800 → 0x00000800（+0 B），编码变化 -8", text)
+        self.assertIn("区间移动 +0 B，目标 0x00000800 → 0x0000080c（+12 B），编码变化 +12", text)
+
+    def test_transition_requires_one_matching_side_and_consistent_delta(self):
+        changed = region(target=4)
+        for a, b in ((region(), region()), (changed, changed)):
+            with self.assertRaisesRegex(ValueError, "仅一侧"):
+                explain_transition(a, b)
+        bad = replace(changed, changes=(replace(changed.changes[0], delta=8),))
+        with self.assertRaisesRegex(ValueError, "编码不符"):
+            explain_transition(region(), bad)
+
     def test_progress_checks_membership_even_if_counts_match(self):
         old = [region(), region(0x1100, pointer=4)]
         new = [region(0x1100), region(pointer=8)]
